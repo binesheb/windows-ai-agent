@@ -53,5 +53,36 @@ jobs:
             exit 1
           }
 
+
+      - name: Smoke-test Windows install lifecycle
+        if: matrix.python-version == '3.11'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $taskName = 'BNSh Windows AI Agent'
+          $tokenPath = Join-Path $env:LOCALAPPDATA 'WindowsAIAgent\auth.token'
+          try {
+            .\tools\install.ps1 -NoStart
+            if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) {
+              throw 'Installer did not register the scheduled task.'
+            }
+            if (-not (Test-Path -LiteralPath $tokenPath)) {
+              throw 'Installer did not create the local token.'
+            }
+            .\tools\reset.ps1 -RotateToken -Confirm:$false
+            if (Test-Path -LiteralPath $tokenPath) {
+              throw 'Reset did not revoke the token.'
+            }
+          }
+          finally {
+            .\tools\uninstall.ps1 -PurgeData
+          }
+          if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
+            throw 'Uninstaller did not remove the scheduled task.'
+          }
+          if (Test-Path -LiteralPath $tokenPath) {
+            throw 'Purge did not remove local agent data.'
+          }
+
       - name: Run tests
         run: python -m pytest -q

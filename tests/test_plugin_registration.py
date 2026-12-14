@@ -79,3 +79,13 @@ def test_uninstall_plugin_removes_only_bnsh_entry(tmp_path):
 
     assert not plugin_destination.exists()
     assert [item["name"] for item in marketplace["plugins"]] == ["keep-this"]
+
+
+def test_repo_marketplace_points_to_bundled_plugin():
+    marketplace = json.loads(
+        (REPO_ROOT / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8")
+    )
+    entry = next(item for item in marketplace["plugins"] if item["name"] == "bnsh-windows-agent")
+    assert entry["source"]["source"] == "local"
+    assert entry["source"]["path"] == "./plugins/bnsh-windows-agent"
+    assert entry["policy"]["installation"] == "AVAILABLE"

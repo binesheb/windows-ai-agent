@@ -12,7 +12,7 @@ The Windows AI Agent exposes a separate Model Context Protocol (MCP) bridge for 
 - MCP can submit an execution request only after a local user approves the exact command, timeout and output limit in the Approval Center.
 - There is deliberately no MCP tool to approve or deny an operation.
 - Approvals expire after five minutes by default, are bound to a canonical SHA-256 digest of the action, and can be consumed once.
-- PowerShell runs with a 120-second maximum timeout, a 64 KiB script limit, and a maximum 1 MiB output capture per stream.
+- Direct PowerShell requests are limited to 120 seconds. Approved asynchronous build/test jobs support up to 1800 seconds, at most two concurrent jobs, a 50-record in-memory queue, cancellation, a 64 KiB script limit, and a maximum 1 MiB output capture per stream.
 - Workspace-scoped filesystem writes are exposed through `write_file`, but remain disabled by default and require an explicit `access: write` workspace plus the `filesystem_write` policy capability. Process control, service control, Docker, and network-control tools are not exposed yet. Git is limited to `status`, `diff`, `log`, `branch`, `add`, and `commit` inside write-enabled workspaces; remote Git operations are not exposed.
 
 The approval queue is currently in memory. Restarting the agent invalidates pending approvals. This is fail-closed, but persistent approval storage is still future work.
@@ -55,6 +55,11 @@ Approval-gated PowerShell (available only when policy enables the capability):
 - `request_powershell_approval`
 - `get_powershell_approval_status`
 - `execute_approved_powershell`
+- `request_build_job_approval`
+- `start_approved_build_job`
+- `get_job`
+- `list_jobs`
+- `cancel_job` (remains available as a safety action)
 
 ## PowerShell approval workflow
 
@@ -63,6 +68,14 @@ Approval-gated PowerShell (available only when policy enables the capability):
 3. The MCP client checks status with `get_powershell_approval_status`.
 4. Only after approval, it calls `execute_approved_powershell` with the same script and limits. Any change to the script or limits invalidates the approval.
 5. The approval is consumed atomically before execution. A retry requires a new approval.
+
+## Long-running build/test jobs
+
+1. Call `request_build_job_approval` with the exact script, working directory, timeout and output limit.
+2. The local user reviews and approves the action in the Approval Center.
+3. Call `start_approved_build_job` with the same action and approval ID.
+4. Poll `get_job` or `list_jobs` for status and bounded output. Call `cancel_job` to request process-tree termination.
+5. Jobs run only in an explicitly write-enabled workspace. The registry and results are in memory; a service restart loses job history and stops the agent process. Durable job history and recovery are future work.
 
 ## Enabling PowerShell
 
@@ -84,7 +97,7 @@ ChatGPT does not directly connect to a localhost MCP server. A supported secure 
 
 - Persist approvals securely or invalidate all approvals on restart (current behavior is invalidation).
 - Add human identity separation and a stronger local approval broker.
-- Add workspace-scoped file write operations.
-- Add Git operations constrained to approved workspaces.
+- Add durable job history and recovery after service restarts.
+- Add build/test templates for common .NET, Python, Node.js and Git workflows.
 - Add end-to-end Windows tests on a real user device.
 - Implement a secure remote connection and device pairing before ChatGPT can reach the PC.

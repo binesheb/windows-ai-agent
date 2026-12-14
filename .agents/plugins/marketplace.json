@@ -1,0 +1,20 @@
+{
+  "name": "bnsh-windows-local",
+  "interface": {
+    "displayName": "BNSh Windows Agent"
+  },
+  "plugins": [
+    {
+      "name": "bnsh-windows-agent",
+      "source": {
+        "source": "local",
+        "path": "./plugins/bnsh-windows-agent"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

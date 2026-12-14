@@ -78,6 +78,6 @@ def evaluate_path(value: str, allowed_roots: list[str]) -> PathDecision:
         return PathDecision(False, str(path), f"Invalid workspace policy: {exc}")
 
     if not any(_is_within(path, root) or path == root for root in roots):
-        return PathDecision(False, str(path), "Path is outside configured read-only workspaces")
+        return PathDecision(False, str(path), "Path is outside configured workspaces")
 
     return PathDecision(True, str(path), "Path is inside an allowed workspace")

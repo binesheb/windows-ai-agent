@@ -53,5 +53,68 @@ jobs:
             exit 1
           }
 
+
+      - name: Smoke-test Windows install lifecycle
+        if: matrix.python-version == '3.11'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $taskName = 'BNSh Windows AI Agent'
+          $tokenPath = Join-Path $env:LOCALAPPDATA 'WindowsAIAgent\auth.token'
+          $marketplacePath = Join-Path $env:USERPROFILE '.agents\plugins\marketplace.json'
+          $pluginPath = Join-Path $env:USERPROFILE '.codex\plugins\bnsh-windows-agent'
+          try {
+            .\tools\install.ps1
+            if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) {
+              throw 'Installer did not register the scheduled task.'
+            }
+            if (-not (Test-Path -LiteralPath $tokenPath)) {
+              throw 'Installer did not create the local token.'
+            }
+            if (-not (Test-Path -LiteralPath $pluginPath)) {
+              throw 'Installer did not copy the ChatGPT Desktop plugin.'
+            }
+            $marketplace = Get-Content -LiteralPath $marketplacePath -Raw | ConvertFrom-Json
+            if (-not ($marketplace.plugins | Where-Object { $_.name -eq 'bnsh-windows-agent' })) {
+              throw 'Installer did not register the BNSh plugin in the personal marketplace.'
+            }
+            $mcpReady = $false
+            $mcpDeadline = (Get-Date).AddSeconds(20)
+            while ((Get-Date) -lt $mcpDeadline) {
+              if (Test-NetConnection -ComputerName 127.0.0.1 -Port 8766 -InformationLevel Quiet) {
+                $mcpReady = $true
+                break
+              }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $mcpReady) { throw 'MCP listener did not start on 127.0.0.1:8766.' }
+            .\tools\reset.ps1 -RotateToken -Confirm:$false
+            if (Test-Path -LiteralPath $tokenPath) {
+              throw 'Reset did not revoke the token.'
+            }
+          }
+          finally {
+            .\tools\uninstall.ps1 -PurgeData
+          }
+          if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
+            throw 'Uninstaller did not remove the scheduled task.'
+          }
+          if (Test-Path -LiteralPath $tokenPath) {
+            throw 'Purge did not remove local agent data.'
+          }
+          if (Test-Path -LiteralPath $pluginPath) {
+            throw 'Uninstaller did not remove the BNSh ChatGPT plugin.'
+          }
+          $marketplace = Get-Content -LiteralPath $marketplacePath -Raw | ConvertFrom-Json
+          if ($marketplace.plugins | Where-Object { $_.name -eq 'bnsh-windows-agent' }) {
+            throw 'Uninstaller did not remove the BNSh marketplace entry.'
+          }
+          if (Test-NetConnection -ComputerName 127.0.0.1 -Port 8765 -InformationLevel Quiet) {
+            throw 'REST API process remained listening after uninstall.'
+          }
+          if (Test-NetConnection -ComputerName 127.0.0.1 -Port 8766 -InformationLevel Quiet) {
+            throw 'MCP process remained listening after uninstall.'
+          }
+
       - name: Run tests
         run: python -m pytest -q

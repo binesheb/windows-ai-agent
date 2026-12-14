@@ -213,3 +213,18 @@ def test_git_operations_are_disabled_by_default():
         json={"repository_path": ".", "operation": "status"},
     )
     assert response.status_code == 403
+
+
+def test_long_running_jobs_are_disabled_by_default():
+    response = client.post(
+        "/jobs/powershell",
+        headers=AUTH_HEADERS,
+        json={
+            "approval_id": "apr_not_a_real_approval",
+            "command": "Get-Date",
+            "working_directory": ".",
+            "timeout_seconds": 600,
+            "output_limit_bytes": 4096,
+        },
+    )
+    assert response.status_code == 403

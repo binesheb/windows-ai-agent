@@ -15,7 +15,9 @@ The Windows AI Agent exposes a separate Model Context Protocol (MCP) bridge for 
 - Direct PowerShell requests are limited to 120 seconds. Approved asynchronous build/test jobs support up to 1800 seconds, at most two concurrent jobs, a 50-record in-memory queue, cancellation, a 64 KiB script limit, and a maximum 1 MiB output capture per stream.
 - Workspace-scoped filesystem writes are exposed through `write_file`, but remain disabled by default and require an explicit `access: write` workspace plus the `filesystem_write` policy capability. Process control, service control, Docker, and network-control tools are not exposed yet. Git is limited to `status`, `diff`, `log`, `branch`, `add`, and `commit` inside write-enabled workspaces; remote Git operations are not exposed.
 
-The approval queue is currently in memory. Restarting the agent invalidates pending approvals. This is fail-closed, but persistent approval storage is still future work.
+The approval queue and job registry are currently in memory. Restarting the agent invalidates pending approvals and loses job history. This is fail-closed for approvals, but durable job history and recovery are still future work.
+
+**Important execution boundary:** PowerShell is not a sandbox. It runs with the permissions of the Windows account running the agent. A job working directory sets the starting directory; it does not restrict filesystem or network access. The Approval Center uses the same local agent token, so this is not a separate Windows security identity. Keep both listeners loopback-only; a separate Windows broker/service identity is required before remote control.
 
 ## Start the REST API and MCP bridge
 
@@ -69,6 +71,8 @@ Approval-gated PowerShell (available only when policy enables the capability):
 4. Only after approval, it calls `execute_approved_powershell` with the same script and limits. Any change to the script or limits invalidates the approval.
 5. The approval is consumed atomically before execution. A retry requires a new approval.
 
+The direct execution endpoint is limited to 120 seconds. The asynchronous job API supports up to 1800 seconds, two concurrent jobs, cancellation, and bounded output. Job listings return metadata and 1 KiB output previews; a single job detail returns its full bounded output.
+
 ## Long-running build/test jobs
 
 1. Call `request_build_job_approval` with the exact script, working directory, timeout and output limit.
@@ -97,6 +101,8 @@ ChatGPT does not directly connect to a localhost MCP server. A supported secure 
 
 - Persist approvals securely or invalidate all approvals on restart (current behavior is invalidation).
 - Add human identity separation and a stronger local approval broker.
+- Add streaming logs and durable job history/recovery.
+- Add build/test templates for .NET, Python and Node.js.
 - Add durable job history and recovery after service restarts.
 - Add build/test templates for common .NET, Python, Node.js and Git workflows.
 - Add end-to-end Windows tests on a real user device.

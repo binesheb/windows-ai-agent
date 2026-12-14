@@ -107,3 +107,12 @@ ChatGPT does not directly connect to a localhost MCP server. A supported secure 
 - Add build/test templates for common .NET, Python, Node.js and Git workflows.
 - Add end-to-end Windows tests on a real user device.
 - Implement a secure remote connection and device pairing before ChatGPT can reach the PC.
+
+
+## ChatGPT Desktop local plugin
+
+The repository includes a local plugin package under `plugins/bnsh-windows-agent`. The Windows installer registers it in the user's personal marketplace at `%USERPROFILE%\\.agents\\plugins\\marketplace.json` and copies the plugin to `%USERPROFILE%\\.codex\\plugins\\bnsh-windows-agent`.
+
+The plugin launches `powershell.exe` with `scripts/start-local-mcp.ps1`, which reads the installed agent root from `%LOCALAPPDATA%\\WindowsAIAgent\\agent-root.txt`, checks the local REST API health endpoint, and starts `python -m agent.mcp_server` with `BNSH_MCP_TRANSPORT=stdio`. ChatGPT Desktop communicates with that local process over stdio. The MCP process calls the authenticated loopback REST API; no remote relay or inbound listener is required for this connection.
+
+After installation, restart ChatGPT Desktop, install BNSh Windows Agent from the BNSh Local personal marketplace, and use it in a local Desktop thread. Local stdio plugins are desktop-only and do not work from ChatGPT web or mobile. The plugin registration and stdio protocol are covered by CI; actual ChatGPT Desktop UI installation and use still require device acceptance testing.

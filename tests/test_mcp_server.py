@@ -36,3 +36,57 @@ def test_list_directory_rejects_path_outside_workspace(tmp_path, monkeypatch):
 
     with pytest.raises(PermissionError):
         server._list_directory(str(outside), 10)
+
+
+def test_request_powershell_approval_sends_exact_action(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(server, "_require", lambda capability: None)
+
+    def fake_api(method, path, *, payload=None):
+        captured.update({"method": method, "path": path, "payload": payload})
+        return {
+            "request_id": "apr_test123456",
+            "status": "pending",
+            "expires_at": "2030-01-01T00:00:00+00:00",
+        }
+
+    monkeypatch.setattr(server, "_agent_api", fake_api)
+    result = server.request_powershell_approval("Get-Date", 10, 4096)
+
+    assert captured["method"] == "POST"
+    assert captured["path"] == "/approvals"
+    assert captured["payload"]["capability"] == "powershell"
+    assert captured["payload"]["action"] == {
+        "command": "Get-Date",
+        "timeout_seconds": 10,
+        "output_limit_bytes": 4096,
+    }
+    assert result["approval_id"] == "apr_test123456"
+
+
+def test_request_powershell_approval_rejects_invalid_limits(monkeypatch):
+    monkeypatch.setattr(server, "_require", lambda capability: None)
+    with pytest.raises(ValueError, match="Timeout"):
+        server.request_powershell_approval("Get-Date", 0, 4096)
+
+
+def test_execute_approved_powershell_forwards_exact_action(monkeypatch):
+    monkeypatch.setattr(server, "_require", lambda capability: None)
+    captured = {}
+
+    def fake_api(method, path, *, payload=None):
+        captured.update({"method": method, "path": path, "payload": payload})
+        return {"exit_code": 0, "stdout": "ok"}
+
+    monkeypatch.setattr(server, "_agent_api", fake_api)
+    result = server.execute_approved_powershell("apr_test123456", "Get-Date", 10, 4096)
+
+    assert result["exit_code"] == 0
+    assert captured["method"] == "POST"
+    assert captured["path"] == "/powershell/execute"
+    assert captured["payload"] == {
+        "approval_id": "apr_test123456",
+        "command": "Get-Date",
+        "timeout_seconds": 10,
+        "output_limit_bytes": 4096,
+    }

@@ -25,7 +25,8 @@ foreach ($logPath in @(
     (Join-Path $logRoot 'api.stdout.log'),
     (Join-Path $logRoot 'api.stderr.log'),
     (Join-Path $logRoot 'mcp.stdout.log'),
-    (Join-Path $logRoot 'mcp.stderr.log')
+    (Join-Path $logRoot 'mcp.stderr.log'),
+    (Join-Path $root 'logs\audit.jsonl')
 )) {
     Rotate-Log -Path $logPath
 }

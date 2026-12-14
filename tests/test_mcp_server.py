@@ -190,3 +190,16 @@ def test_mcp_token_is_bound_to_exact_streamable_http_resource(monkeypatch):
     assert token is not None
     assert token.resource == server.MCP_RESOURCE_URL
     assert server.MCP_RESOURCE_URL == "http://127.0.0.1:8766/mcp"
+
+
+def test_selected_transport_supports_stdio_and_http(monkeypatch):
+    monkeypatch.setenv("BNSH_MCP_TRANSPORT", "stdio")
+    assert server.selected_transport() == "stdio"
+    monkeypatch.setenv("BNSH_MCP_TRANSPORT", "streamable-http")
+    assert server.selected_transport() == "streamable-http"
+
+
+def test_selected_transport_rejects_unknown_value(monkeypatch):
+    monkeypatch.setenv("BNSH_MCP_TRANSPORT", "telnet")
+    with pytest.raises(ValueError, match="BNSH_MCP_TRANSPORT"):
+        server.selected_transport()

@@ -101,6 +101,19 @@ def run_git_operation(
     if not root_decision.allowed:
         raise PermissionError("Git repository root is outside configured write workspaces")
 
+    # Linked worktrees can keep their actual Git metadata in a different
+    # directory. Validate both locations before allowing mutations.
+    for metadata_flag in ("--absolute-git-dir", "--git-common-dir"):
+        metadata_result = _run_git(repo, ["rev-parse", metadata_flag])
+        if metadata_result["exit_code"] != 0 or not metadata_result["stdout"].strip():
+            raise ValueError("Unable to resolve Git metadata directory")
+        metadata_path = Path(metadata_result["stdout"].strip())
+        if not metadata_path.is_absolute():
+            metadata_path = (repo / metadata_path).resolve()
+        metadata_decision = evaluate_path(str(metadata_path), allowed_roots)
+        if not metadata_decision.allowed:
+            raise PermissionError("Git metadata directory is outside configured write workspaces")
+
     if operation == "status":
         arguments = ["status", "--short", "--branch"]
     elif operation == "diff":

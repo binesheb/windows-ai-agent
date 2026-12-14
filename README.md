@@ -64,7 +64,7 @@ tests/          Automated tests
 
 ## Validation
 
-The latest verified Windows CI matrix passed 74 tests on each of Python 3.11, 3.12 and 3.13 (222 successful test executions). PowerShell script parsing and dependency checks passed on all three jobs.
+The latest verified Windows CI matrix (#246) passed 75 tests on each of Python 3.11, 3.12 and 3.13 (225 successful test executions). PowerShell script parsing and dependency checks passed on all three jobs. The Python 3.11 job also smoke-tested installation, scheduled-task registration, token reset, and uninstall/purge.
 
 The installer has passed syntax validation in CI but has not yet been executed on the user's physical Windows PC. Device acceptance testing remains required.
 

@@ -89,24 +89,26 @@ This status section records repository changes only; it does not claim installat
 
 | Work item | Current state | Evidence / limitation |
 |---|---|---|
-| MCP directory-listing collision | FIXED—CI PARTIAL | Helper renamed and isolated for testing; PR #10 draft. |
-| Approval lifecycle | VERIFIED—CI #168 | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
-| PowerShell runner | VERIFIED—CI #168 | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
-| PowerShell REST route | VERIFIED—CI #168 | Authenticated; exact approval is consumed before execution; disabled by default. |
-| PowerShell MCP workflow | VERIFIED—CI #168 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
-| Workspace file writes | VERIFIED—CI #168 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
-| Git operations | VERIFIED—CI #168 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
+| MCP directory-listing collision | VERIFIED—CI #240 | Helper renamed and isolated for testing; PR #10 draft. |
+| Approval lifecycle | VERIFIED—CI #240 | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
+| PowerShell runner | VERIFIED—CI #240 | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
+| PowerShell REST route | VERIFIED—CI #240 | Authenticated; exact approval is consumed before execution; disabled by default. |
+| PowerShell MCP workflow | VERIFIED—CI #240 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
+| Workspace file writes | VERIFIED—CI #240 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
+| Git operations | VERIFIED—CI #240 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
+| Windows lifecycle scripts | VERIFIED—CI #240 | Install/update/stop/reset/uninstall scripts, Limited-privilege scheduled task, health checks and log rotation pass PowerShell syntax validation; physical-device install remains untested. |
+| MCP resource binding | VERIFIED—CI #240 | Access token is bound to exact Streamable HTTP resource URL /mcp. | 
 | Windows PC installation and end-to-end use | NOT VERIFIED | No connected local device session is available in this workstream. |
 | Secure remote ChatGPT connection | NOT IMPLEMENTED | MCP listener remains loopback-only; tunnel/device pairing is not implemented. |
 | GUI automation and screenshots | NOT IMPLEMENTED | Not yet exposed. |
-| Build/test orchestration | VERIFIED—CI #207 | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
+| Build/test orchestration | VERIFIED—CI #240 | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
 
 ### Validation record
 
 - Windows Actions run #168 completed successfully on the earlier implementation head: all three Windows jobs passed on Python 3.11, 3.12, and 3.13, with 62 tests passing per version (186 successful test executions).
 - Dependency verification and PowerShell script syntax validation passed on all three jobs. One non-blocking Starlette/httpx deprecation warning remains.
-- Windows Actions run #200 completed successfully on Python 3.11, 3.12, and 3.13. Each job passed 74 tests (222 successful test executions across the matrix).
-- The run included the job manager, job API/MCP tools, compact job listing, and linked-worktree metadata boundary check.
+- Windows Actions run #240 completed successfully on Python 3.11, 3.12, and 3.13. Each job passed 75 tests (225 successful test executions across the matrix).
+- The run includes the asynchronous job manager, API/MCP job tools, installer/update/stop/reset/uninstall scripts, linked-worktree metadata checks, and exact MCP /mcp resource binding.
 - Dependency verification and PowerShell script syntax validation passed on all three jobs. One non-blocking Starlette/httpx deprecation warning remains.
 - The current repository head is **CI-verified on GitHub-hosted Windows runners**, but no implementation has been installed or end-to-end tested on the user's Windows PC.
 - No claim is made that PowerShell has executed successfully on the user's PC.
@@ -116,7 +118,7 @@ This status section records repository changes only; it does not claim installat
 
 1. Add durable job history, streaming logs, restart recovery and build/test templates for .NET, Python and Node.js.
 2. Separate human approval from the agent's local credential using a dedicated Windows broker/service identity before any remote control is enabled.
-3. Add install/update/reset scripts and a Windows device acceptance test.
+3. Install and acceptance-test on the actual Windows PC, including scheduled-task restart and uninstall/purge behavior.
 4. Add secure remote pairing/tunnel only after local acceptance; never expose the loopback HTTP listeners directly.
 5. Verify an end-to-end cycle on a Windows device: create project, edit files, run Git, build, run tests, collect failures, patch, and rerun.
 

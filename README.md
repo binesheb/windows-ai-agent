@@ -112,8 +112,8 @@ tests/          automated tests
 - [x] Windows service inspection
 - [x] Binesh AI bootstrap and machine report
 - [ ] Controlled process/service operations
-- [ ] Sandboxed PowerShell execution
-- [ ] Git integration
+- [x] Approval-gated PowerShell execution (not a sandbox)
+- [x] Workspace-scoped Git integration (local operations only)
 - [ ] Docker integration
 - [ ] Windows service installer
 - [ ] Secure outbound remote-control channel
@@ -133,3 +133,8 @@ See `SECURITY.md` and `CONTRIBUTING.md`.
 The current MCP bridge can request a PowerShell approval, check its status, and execute the exact script only after the local user approves it in the Approval Center. The bridge has no approve/deny tool. PowerShell remains disabled by default in `policies/default.yml`; an administrator must explicitly enable it before the workflow can be used.
 
 See [the MCP bridge guide](docs/mcp-bridge.md) for setup, security limits, and the remaining remote-connection work.
+
+
+## Long-running build and test jobs
+
+The agent now supports approved asynchronous PowerShell jobs up to 30 minutes, with a two-job concurrency limit, bounded output, status polling and cancellation. Jobs must run in an explicitly write-enabled workspace. The job registry is in-memory and is not yet durable across restarts. See [docs/mcp-bridge.md](docs/mcp-bridge.md).

@@ -124,9 +124,8 @@ def list_workspaces() -> dict[str, Any]:
     return {"count": len(result), "workspaces": result}
 
 
-@mcp.tool()
-def list_directory(path: str = ".", limit: int = 500) -> dict[str, Any]:
-    """List files and directories inside an authorized workspace."""
+def _list_directory(path: str, limit: int = 500) -> dict[str, Any]:
+    """List entries after policy and workspace checks (kept independently testable)."""
     _require("filesystem_read")
     roots, _, configured_limit = filesystem_settings()
     decision = evaluate_path(path, roots)
@@ -137,8 +136,14 @@ def list_directory(path: str = ".", limit: int = 500) -> dict[str, Any]:
     target = Path(decision.normalized)
     if not target.is_dir():
         raise ValueError("Path is not a directory")
-    entries = list_directory_entries(target, min(limit, configured_limit))
+    entries = list_directory_entries(target, min(max(limit, 1), configured_limit))
     return {"path": str(target), "count": len(entries), "entries": entries}
+
+
+@mcp.tool()
+def list_directory(path: str = ".", limit: int = 500) -> dict[str, Any]:
+    """List files and directories inside an authorized workspace."""
+    return _list_directory(path, limit)
 
 
 @mcp.tool()

@@ -90,12 +90,12 @@ This status section records repository changes only; it does not claim installat
 | Work item | Current state | Evidence / limitation |
 |---|---|---|
 | MCP directory-listing collision | FIXED—CI PARTIAL | Helper renamed and isolated for testing; PR #10 draft. |
-| Approval lifecycle | IMPLEMENTED—CI PENDING | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
-| PowerShell runner | IMPLEMENTED—CI PENDING | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
-| PowerShell REST route | IMPLEMENTED—CI PENDING | Authenticated; exact approval is consumed before execution; disabled by default. |
-| PowerShell MCP workflow | IMPLEMENTED—CI PENDING | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
-| Workspace file writes | IMPLEMENTED—CI PENDING | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
-| Git operations | IMPLEMENTED—CI PENDING | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
+| Approval lifecycle | VERIFIED—CI #168 | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
+| PowerShell runner | VERIFIED—CI #168 | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
+| PowerShell REST route | VERIFIED—CI #168 | Authenticated; exact approval is consumed before execution; disabled by default. |
+| PowerShell MCP workflow | VERIFIED—CI #168 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
+| Workspace file writes | VERIFIED—CI #168 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
+| Git operations | VERIFIED—CI #168 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
 | Windows PC installation and end-to-end use | NOT VERIFIED | No connected local device session is available in this workstream. |
 | Secure remote ChatGPT connection | NOT IMPLEMENTED | MCP listener remains loopback-only; tunnel/device pairing is not implemented. |
 | GUI automation and screenshots | NOT IMPLEMENTED | Not yet exposed. |
@@ -103,9 +103,11 @@ This status section records repository changes only; it does not claim installat
 
 ### Validation record
 
-- A Windows Actions run (#131) completed its pytest step successfully on Python 3.11 and 3.12, but the matrix was cancelled by a newer commit before Python 3.13 completed. This is partial evidence only.
-- A later run (#141) was also cancelled by subsequent branch commits before the test steps. The GitHub connector did not return a fresh completed run for the latest branch head during this review.
-- Therefore the latest branch state is **not yet fully CI-verified**.
+- Windows Actions run #168 completed successfully on the exact implementation head used by the validation branch: all three Windows jobs passed on Python 3.11, 3.12, and 3.13.
+- Each Python version reported 62 passed tests (186 successful test executions across the matrix).
+- Dependency verification and PowerShell script syntax validation passed on all three jobs.
+- One non-blocking Starlette/httpx deprecation warning remains.
+- The latest implementation source is **CI-verified on GitHub-hosted Windows runners**, but is not yet installed or end-to-end tested on the user's Windows PC.
 - No claim is made that PowerShell has executed successfully on the user's PC.
 - The default policy remains read-only: filesystem_write, git, and powershell are disabled.
 

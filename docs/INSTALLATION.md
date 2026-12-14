@@ -1,6 +1,6 @@
 # Windows installation and operation
 
-This guide installs the local BNSh Windows AI Agent on Windows 10/11. It runs as the signed-in user through Task Scheduler; administrator privileges are not required.
+This guide installs the local BNSh Windows AI Agent on Windows 10/11. PR #10 is still a draft, so the tested implementation is on the fix/mcp-directory-listing branch; clone that branch as shown below. It runs as the signed-in user through Task Scheduler; administrator privileges are not required.
 
 ## Prerequisites
 
@@ -16,7 +16,7 @@ The installer does not install Python or Git automatically.
 Open PowerShell:
 
 \`\`\`powershell
-git clone https://github.com/binesheb/windows-ai-agent.git
+git clone --branch fix/mcp-directory-listing --single-branch https://github.com/binesheb/windows-ai-agent.git
 Set-Location .\windows-ai-agent
 Set-ExecutionPolicy -Scope Process Bypass
 .\tools\install.ps1

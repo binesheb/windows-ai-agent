@@ -24,7 +24,7 @@ A security-first local control plane for AI-assisted development and administrat
 
 ## Install on Windows
 
-See [Windows installation and operation](docs/INSTALLATION.md).
+See [Windows installation and operation](docs/INSTALLATION.md). PR #10 is still a draft; use the fix/mcp-directory-listing branch until it is merged.
 
 Quick start from a clone:
 

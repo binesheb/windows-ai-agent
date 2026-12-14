@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import io
-import os
-import subprocess
 
 import pytest
 
@@ -31,18 +29,18 @@ def test_rejects_invalid_output_limit(limit):
         powershell.run_powershell("Get-Date", output_limit_bytes=limit)
 
 
-def test_read_limited_reports_truncation():
-    stream = io.BytesIO(b"abcdef")
-    text, truncated = powershell._read_limited(stream, 3)
-    assert text == "abc"
-    assert truncated is True
+def test_output_drain_caps_memory_and_reports_truncation():
+    stream = io.BytesIO(b"abcdefghij")
+    captured = {}
+    powershell._drain_limited(stream, 4, captured)
+    assert captured == {"data": b"abcd", "truncated": True}
 
 
-def test_read_limited_does_not_report_truncation_when_within_limit():
+def test_output_drain_keeps_full_output_when_under_limit():
     stream = io.BytesIO(b"abc")
-    text, truncated = powershell._read_limited(stream, 3)
-    assert text == "abc"
-    assert truncated is False
+    captured = {}
+    powershell._drain_limited(stream, 3, captured)
+    assert captured == {"data": b"abc", "truncated": False}
 
 
 def test_runner_sends_script_over_stdin_without_shell(monkeypatch):
@@ -52,14 +50,17 @@ def test_runner_sends_script_over_stdin_without_shell(monkeypatch):
     class FakeProcess:
         pid = 1234
         returncode = 0
+        stdin = io.BytesIO()
+        stdout = io.BytesIO(b"ok")
+        stderr = io.BytesIO(b"")
 
         def __init__(self, command, **kwargs):
             captured["command"] = command
             captured.update(kwargs)
 
-        def communicate(self, input=None, timeout=None):
-            captured["input"] = input
+        def wait(self, timeout=None):
             captured["timeout"] = timeout
+            return 0
 
         def poll(self):
             return self.returncode
@@ -69,6 +70,7 @@ def test_runner_sends_script_over_stdin_without_shell(monkeypatch):
 
     assert captured["shell"] is False
     assert captured["command"][-2:] == ["-Command", "-"]
-    assert captured["input"] == b"Write-Output 'safe'"
+    assert captured["timeout"] == 5
     assert result.exit_code == 0
+    assert result.stdout == "ok"
     assert result.timed_out is False

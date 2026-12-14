@@ -62,13 +62,23 @@ jobs:
           $taskName = 'BNSh Windows AI Agent'
           $tokenPath = Join-Path $env:LOCALAPPDATA 'WindowsAIAgent\auth.token'
           try {
-            .\tools\install.ps1 -NoStart
+            .\tools\install.ps1
             if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) {
               throw 'Installer did not register the scheduled task.'
             }
             if (-not (Test-Path -LiteralPath $tokenPath)) {
               throw 'Installer did not create the local token.'
             }
+            $mcpReady = $false
+            $mcpDeadline = (Get-Date).AddSeconds(20)
+            while ((Get-Date) -lt $mcpDeadline) {
+              if (Test-NetConnection -ComputerName 127.0.0.1 -Port 8766 -InformationLevel Quiet) {
+                $mcpReady = $true
+                break
+              }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $mcpReady) { throw 'MCP listener did not start on 127.0.0.1:8766.' }
             .\tools\reset.ps1 -RotateToken -Confirm:$false
             if (Test-Path -LiteralPath $tokenPath) {
               throw 'Reset did not revoke the token.'
@@ -82,6 +92,12 @@ jobs:
           }
           if (Test-Path -LiteralPath $tokenPath) {
             throw 'Purge did not remove local agent data.'
+          }
+          if (Test-NetConnection -ComputerName 127.0.0.1 -Port 8765 -InformationLevel Quiet) {
+            throw 'REST API process remained listening after uninstall.'
+          }
+          if (Test-NetConnection -ComputerName 127.0.0.1 -Port 8766 -InformationLevel Quiet) {
+            throw 'MCP process remained listening after uninstall.'
           }
 
       - name: Run tests

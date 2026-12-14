@@ -5,6 +5,7 @@
   "description": "Local Windows development and system inspection through the BNSh Windows AI Agent.",
   "extensions": {
     "com.openai": {
+      "onboardingSkill": "./skills/development/SKILL.md",
       "interface": {
         "displayName": "BNSh Windows Agent",
         "shortDescription": "Build and test on this Windows PC",

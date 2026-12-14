@@ -60,9 +60,12 @@ def test_runner_sends_script_over_stdin_without_shell(monkeypatch):
 
         def wait(self, timeout=None):
             captured["timeout"] = timeout
-            return 0
+            return self.returncode
 
         def poll(self):
+            if not captured.get("polled"):
+                captured["polled"] = True
+                return None
             return self.returncode
 
     monkeypatch.setattr(powershell.subprocess, "Popen", FakeProcess)

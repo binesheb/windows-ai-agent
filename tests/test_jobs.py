@@ -44,6 +44,10 @@ def test_job_completes_and_returns_bounded_result(monkeypatch, tmp_path):
     assert record["status"] == "completed"
     assert record["stdout"] == "2 passed"
     assert len(record["command_sha256"]) == 64
+    summary = manager.list(1)[0]
+    assert "stdout" not in summary
+    assert summary["stdout_preview"] == "2 passed"
+    assert summary["has_output"] is True
 
 
 def test_job_cancellation_is_reported(monkeypatch, tmp_path):

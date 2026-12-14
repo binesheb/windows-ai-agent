@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "bnsh-windows-agent",
+  "version": "0.1.0",
+  "description": "Local Windows development and system inspection through the BNSh Windows AI Agent.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "BNSh Windows Agent",
+        "shortDescription": "Build and test on this Windows PC",
+        "longDescription": "Connects ChatGPT Desktop to the local BNSh Windows AI Agent using stdio MCP. All agent traffic stays on this PC and the local loopback API.",
+        "developerName": "BNSh",
+        "category": "Developer Tools",
+        "capabilities": ["Read", "Write"],
+        "defaultPrompt": [
+          "Use BNSh Windows Agent to inspect the local Windows development environment.",
+          "Before modifying files, confirm the target is inside a configured write workspace.",
+          "For PowerShell jobs, request local approval for the exact script and wait for the user to approve it in the local Approval Center."
+        ]
+      }
+    }
+  }
+}

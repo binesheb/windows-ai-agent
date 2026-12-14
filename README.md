@@ -138,3 +138,6 @@ See [the MCP bridge guide](docs/mcp-bridge.md) for setup, security limits, and t
 ## Long-running build and test jobs
 
 The agent now supports approved asynchronous PowerShell jobs up to 30 minutes, with a two-job concurrency limit, bounded output, status polling and cancellation. Jobs must run in an explicitly write-enabled workspace. The job registry is in-memory and is not yet durable across restarts. See [docs/mcp-bridge.md](docs/mcp-bridge.md).
+
+
+The agent also supports approved asynchronous build/test jobs (up to 30 minutes) with cancellation, bounded logs and a two-job concurrency limit. The job registry is currently in-memory. PowerShell is not a sandbox and runs with the Windows user's permissions; keep the API and MCP listeners loopback-only.

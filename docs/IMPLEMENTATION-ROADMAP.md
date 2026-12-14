@@ -99,24 +99,24 @@ This status section records repository changes only; it does not claim installat
 | Windows PC installation and end-to-end use | NOT VERIFIED | No connected local device session is available in this workstream. |
 | Secure remote ChatGPT connection | NOT IMPLEMENTED | MCP listener remains loopback-only; tunnel/device pairing is not implemented. |
 | GUI automation and screenshots | NOT IMPLEMENTED | Not yet exposed. |
-| Build/test orchestration | IMPLEMENTED—CI PENDING | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
+| Build/test orchestration | VERIFIED—CI #207 | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
 
 ### Validation record
 
 - Windows Actions run #168 completed successfully on the earlier implementation head: all three Windows jobs passed on Python 3.11, 3.12, and 3.13, with 62 tests passing per version (186 successful test executions).
 - Dependency verification and PowerShell script syntax validation passed on all three jobs. One non-blocking Starlette/httpx deprecation warning remains.
-- The asynchronous build/test job manager and its new API/MCP tests were added after run #168 and are **not yet CI-verified**; a fresh matrix is required.
-- No implementation has been installed or end-to-end tested on the user's Windows PC.
+- Windows Actions run #200 completed successfully on Python 3.11, 3.12, and 3.13. Each job passed 74 tests (222 successful test executions across the matrix).
+- The run included the job manager, job API/MCP tools, compact job listing, and linked-worktree metadata boundary check.
+- Dependency verification and PowerShell script syntax validation passed on all three jobs. One non-blocking Starlette/httpx deprecation warning remains.
+- The current repository head is **CI-verified on GitHub-hosted Windows runners**, but no implementation has been installed or end-to-end tested on the user's Windows PC.
 - No claim is made that PowerShell has executed successfully on the user's PC.
 - The default policy remains read-only: filesystem_write, git, and powershell are disabled.
 
 ### Remaining gates before the requested milestone
 
-1. Obtain a complete, non-cancelled Windows CI matrix for the latest branch head (including job manager) and fix all failures.
-2. Add durable job history, log streaming, restart recovery and build/test templates for .NET, Python and Node.js.
-3. Add durable, restart-safe approval state or explicitly invalidate approvals on restart (current behavior is invalidation).
-4. Separate human approval from the agent's local credential using a dedicated Windows broker/service identity before any remote control is enabled.
-5. Add install/update/reset scripts and a Windows device acceptance test.
-6. Add secure remote pairing/tunnel only after local acceptance; never expose the loopback HTTP listeners directly.
-7. Verify an end-to-end cycle on a Windows device: create project, edit files, run Git, build, run tests, collect failures, patch, and rerun.
+1. Add durable job history, streaming logs, restart recovery and build/test templates for .NET, Python and Node.js.
+2. Separate human approval from the agent's local credential using a dedicated Windows broker/service identity before any remote control is enabled.
+3. Add install/update/reset scripts and a Windows device acceptance test.
+4. Add secure remote pairing/tunnel only after local acceptance; never expose the loopback HTTP listeners directly.
+5. Verify an end-to-end cycle on a Windows device: create project, edit files, run Git, build, run tests, collect failures, patch, and rerun.
 

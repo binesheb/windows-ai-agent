@@ -1,5 +1,8 @@
 from fastapi.testclient import TestClient
 
+import agent.main as agent_main
+from agent.core.policy import Decision
+
 from agent.core.auth import get_or_create_token
 from agent.main import app
 
@@ -49,3 +52,50 @@ def test_filesystem_write_is_disabled_by_default():
         json={"path": "should-not-exist.txt", "content": "blocked"},
     )
     assert response.status_code == 403
+
+
+def test_filesystem_write_requires_write_workspace(monkeypatch):
+    original_evaluate = agent_main.policy.evaluate
+    monkeypatch.setattr(
+        agent_main.policy,
+        "evaluate",
+        lambda capability: Decision(True, False, "enabled")
+        if capability == "filesystem_write"
+        else original_evaluate(capability),
+    )
+    monkeypatch.setattr(agent_main, "filesystem_write_settings", lambda: ([], 1024))
+
+    response = client.post(
+        "/filesystem/write",
+        headers=AUTH_HEADERS,
+        json={"path": "blocked.txt", "content": "no workspace"},
+    )
+    assert response.status_code == 403
+    assert "No workspace" in response.json()["detail"]
+
+
+def test_filesystem_write_succeeds_inside_explicit_workspace(monkeypatch, tmp_path):
+    original_evaluate = agent_main.policy.evaluate
+    monkeypatch.setattr(
+        agent_main.policy,
+        "evaluate",
+        lambda capability: Decision(True, False, "enabled")
+        if capability == "filesystem_write"
+        else original_evaluate(capability),
+    )
+    monkeypatch.setattr(
+        agent_main,
+        "filesystem_write_settings",
+        lambda: ([str(tmp_path)], 1024),
+    )
+    target = tmp_path / "created.txt"
+
+    response = client.post(
+        "/filesystem/write",
+        headers=AUTH_HEADERS,
+        json={"path": str(target), "content": "written by test"},
+    )
+
+    assert response.status_code == 200
+    assert target.read_text(encoding="utf-8") == "written by test"
+    assert response.json()["size_bytes"] == len("written by test")

@@ -60,10 +60,12 @@ def test_write_only_workspace_does_not_become_readable(monkeypatch, tmp_path):
     workspaces = config.filesystem_workspaces()
 
     assert read_roots == []
-    assert write_roots == [str(tmp_path / "build")]
-    assert workspaces == [
-        {"name": "build", "path": str(tmp_path / "build"), "access": "write"}
-    ]
+    assert len(write_roots) == 1
+    assert Path(write_roots[0]) == tmp_path / "build"
+    assert len(workspaces) == 1
+    assert workspaces[0]["name"] == "build"
+    assert Path(workspaces[0]["path"]) == tmp_path / "build"
+    assert workspaces[0]["access"] == "write"
 
 
 def test_read_workspace_is_not_write_enabled(monkeypatch, tmp_path):

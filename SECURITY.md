@@ -6,7 +6,7 @@ This agent controls a local Windows workstation for an authorized user. The secu
 
 ## Non-negotiable defaults
 
-- Bind REST and MCP listeners to `127.0.0.1` only.
+- Bind REST and HTTP MCP listeners to `127.0.0.1` only. The ChatGPT Desktop plugin uses a local stdio process; do not expose it through a public tunnel.
 - Deny capabilities unless explicitly enabled.
 - Require authentication for protected endpoints.
 - Require exact-action approval for PowerShell execution.
@@ -19,7 +19,7 @@ This agent controls a local Windows workstation for an authorized user. The secu
 
 PowerShell is disabled by default. If an administrator enables it, scripts run with the permissions of the Windows account hosting the agent. The working directory is only the process starting directory; it is not a sandbox or filesystem/network boundary.
 
-Approval requests expire, bind to the exact action, and are single-use. The approval queue is in-memory and is lost on restart. The Approval Center currently uses the same local agent token; it is not a separate Windows security identity. A dedicated Windows broker/service identity and independent approval channel are required before any remote control is implemented.
+Approval requests expire, bind to the exact action, and are single-use. The approval queue is in-memory and is lost on restart. The Approval Center currently uses the same local agent token; it is not a separate Windows security identity. A dedicated Windows broker/service identity and independent approval channel are required before any remote control is implemented. The local ChatGPT Desktop plugin is a same-PC integration and is unavailable in web/mobile threads.
 
 ## Workspace and Git boundary
 

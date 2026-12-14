@@ -26,3 +26,17 @@ def test_unknown_capability_is_denied():
     )
     assert response.status_code == 200
     assert response.json()["allowed"] is False
+
+
+def test_powershell_execution_is_disabled_by_default():
+    response = client.post(
+        "/powershell/execute",
+        headers=AUTH_HEADERS,
+        json={
+            "approval_id": "apr_not_a_real_approval",
+            "command": "Get-Date",
+            "timeout_seconds": 10,
+            "output_limit_bytes": 4096,
+        },
+    )
+    assert response.status_code == 403

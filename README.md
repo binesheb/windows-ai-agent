@@ -5,6 +5,7 @@ A security-first local control plane for AI-assisted development and administrat
 ## Current capabilities
 
 - Authenticated REST API and MCP server, both loopback-only.
+- ChatGPT Desktop local stdio plugin and personal marketplace registration (desktop local threads only).
 - System, process, service and workspace inspection.
 - Policy-controlled file writes in explicitly write-enabled workspaces.
 - Local Git status, diff, log, branch, add and commit operations.

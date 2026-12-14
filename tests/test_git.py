@@ -70,3 +70,28 @@ def test_git_commit_inside_workspace(tmp_path):
     )
     assert result["exit_code"] == 0
     assert "Initial test commit" in result["stdout"]
+
+
+def test_git_rejects_worktree_with_metadata_outside_workspace(tmp_path):
+    allowed = tmp_path / "allowed"
+    external = tmp_path / "external"
+    allowed.mkdir()
+    external.mkdir()
+    _init_repo(external)
+    (external / "base.txt").write_text("base", encoding="utf-8")
+    subprocess.run(["git", "add", "base.txt"], cwd=external, check=True)
+    subprocess.run(["git", "commit", "-m", "base"], cwd=external, check=True, capture_output=True)
+    worktree = allowed / "worktree"
+    subprocess.run(
+        ["git", "worktree", "add", str(worktree), "-b", "test-worktree"],
+        cwd=external,
+        check=True,
+        capture_output=True,
+    )
+
+    with pytest.raises(PermissionError, match="metadata directory"):
+        run_git_operation(
+            str(worktree),
+            "status",
+            allowed_roots=[str(allowed)],
+        )

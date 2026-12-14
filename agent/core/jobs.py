@@ -185,7 +185,16 @@ class JobManager:
             raise ValueError("Job list limit must be between 1 and 50")
         with self._lock:
             records = list(self._jobs.values())[-limit:]
-            return [asdict(record) for record in reversed(records)]
+            summaries: list[dict[str, Any]] = []
+            for record in reversed(records):
+                item = asdict(record)
+                stdout = item.pop("stdout", "")
+                stderr = item.pop("stderr", "")
+                item["stdout_preview"] = stdout[:1024]
+                item["stderr_preview"] = stderr[:1024]
+                item["has_output"] = bool(stdout or stderr)
+                summaries.append(item)
+            return summaries
 
     def cancel(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:

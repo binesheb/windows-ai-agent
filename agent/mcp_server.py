@@ -33,7 +33,7 @@ from agent.system.services import get_service_inventory
 
 MCP_HOST = "127.0.0.1"
 MCP_PORT = 8766
-MCP_RESOURCE_URL = f"http://{MCP_HOST}:{MCP_PORT}"
+MCP_RESOURCE_URL = f"http://{MCP_HOST}:{MCP_PORT}/mcp"
 AGENT_API_URL = "http://127.0.0.1:8765"
 
 

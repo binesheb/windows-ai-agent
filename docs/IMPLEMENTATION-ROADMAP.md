@@ -96,19 +96,20 @@ This status section records repository changes only; it does not claim installat
 | PowerShell MCP workflow | VERIFIED—CI #240 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
 | Workspace file writes | VERIFIED—CI #240 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
 | Git operations | VERIFIED—CI #240 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
-| Windows lifecycle scripts | VERIFIED—CI #240 | Install/update/stop/reset/uninstall scripts, Limited-privilege scheduled task, health checks and log rotation pass PowerShell syntax validation; physical-device install remains untested. |
-| MCP resource binding | VERIFIED—CI #240 | Access token is bound to exact Streamable HTTP resource URL /mcp. | 
+| Windows lifecycle scripts | VERIFIED—CI #246 | Install/update/stop/reset/uninstall scripts, Limited-privilege scheduled task, health checks and log rotation pass PowerShell syntax validation; physical-device install remains untested. |
+| MCP resource binding | VERIFIED—CI #246 | Access token is bound to exact Streamable HTTP resource URL /mcp. | 
 | Windows PC installation and end-to-end use | NOT VERIFIED | No connected local device session is available in this workstream. |
 | Secure remote ChatGPT connection | NOT IMPLEMENTED | MCP listener remains loopback-only; tunnel/device pairing is not implemented. |
 | GUI automation and screenshots | NOT IMPLEMENTED | Not yet exposed. |
-| Build/test orchestration | VERIFIED—CI #240 | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
+| Build/test orchestration | VERIFIED—CI #246 | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
 
 ### Validation record
 
 - Windows Actions run #168 completed successfully on the earlier implementation head: all three Windows jobs passed on Python 3.11, 3.12, and 3.13, with 62 tests passing per version (186 successful test executions).
 - Dependency verification and PowerShell script syntax validation passed on all three jobs. One non-blocking Starlette/httpx deprecation warning remains.
-- Windows Actions run #240 completed successfully on Python 3.11, 3.12, and 3.13. Each job passed 75 tests (225 successful test executions across the matrix).
+- Windows Actions run #246 completed successfully on Python 3.11, 3.12, and 3.13. Each job passed 75 tests (225 successful test executions across the matrix).
 - The run includes the asynchronous job manager, API/MCP job tools, installer/update/stop/reset/uninstall scripts, linked-worktree metadata checks, and exact MCP /mcp resource binding.
+- The Python 3.11 job also executed the install lifecycle smoke test successfully: scheduled task/token creation, token reset, and uninstall/purge cleanup.
 - Dependency verification and PowerShell script syntax validation passed on all three jobs. One non-blocking Starlette/httpx deprecation warning remains.
 - The current repository head is **CI-verified on GitHub-hosted Windows runners**, but no implementation has been installed or end-to-end tested on the user's Windows PC.
 - No claim is made that PowerShell has executed successfully on the user's PC.

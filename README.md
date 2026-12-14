@@ -65,7 +65,7 @@ tests/          Automated tests
 
 ## Validation
 
-The latest verified Windows CI matrix (#299) passed 82 tests on each of Python 3.11, 3.12 and 3.13 (246 successful test executions). PowerShell script parsing and dependency checks passed on all three jobs. The Python 3.11 job also smoke-tested installation, personal ChatGPT plugin registration, scheduled-task startup, REST health, MCP listener readiness, token reset, and uninstall/purge.
+The latest verified Windows CI matrix (#307) passed 82 tests on each of Python 3.11, 3.12 and 3.13 (246 successful test executions). PowerShell script parsing and dependency checks passed on all three jobs. The Python 3.11 job also smoke-tested installation, personal ChatGPT plugin registration, scheduled-task startup, REST health, MCP listener readiness, token reset, and uninstall/purge.
 
 The installer has passed syntax validation in CI but has not yet been executed on the user's physical Windows PC. Device acceptance testing remains required.
 

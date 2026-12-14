@@ -39,7 +39,7 @@ try {
     $venvPython = Join-Path $root '.venv\Scripts\python.exe'
     if (-not (Test-Path -LiteralPath $venvPython)) {
         & (Join-Path $PSScriptRoot 'install.ps1') -NoStart
-        if ($LASTEXITCODE -ne 0) { throw 'Initial installation failed.' }
+        if (-not (Test-Path -LiteralPath $venvPython)) { throw 'Initial installation failed.' }
     }
     else {
         & $venvPython -m pip install -r (Join-Path $root 'requirements.txt')

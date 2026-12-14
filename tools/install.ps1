@@ -51,10 +51,18 @@ if (-not (Test-Path -LiteralPath $venvPython)) {
 if (-not (Test-Path -LiteralPath $venvPython)) {
     throw "Virtual environment creation failed: $venvPython"
 }
+$venvVersionText = & $venvPython -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
+if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect virtual environment Python version.' }
+$venvVersion = [version]$venvVersionText.Trim()
+if ($venvVersion -lt [version]'3.11' -or $venvVersion -ge [version]'3.14') {
+    throw "Virtual environment Python $venvVersion is unsupported; recreate .venv with Python 3.11–3.13."
+}
 & $venvPython -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) { throw 'Failed to upgrade pip.' }
 & $venvPython -m pip install -r (Join-Path $root 'requirements.txt')
 if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
+& $venvPython -m pip check
+if ($LASTEXITCODE -ne 0) { throw 'Installed dependencies are inconsistent.' }
 & $venvPython -c "from agent.core.auth import get_or_create_token; get_or_create_token()"
 if ($LASTEXITCODE -ne 0) { throw 'Failed to initialize the local agent credential.' }
 

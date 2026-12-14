@@ -9,6 +9,14 @@ if ((git status --porcelain)) {
     throw 'Local changes detected; refusing to overwrite them.'
 }
 $origin = (git remote get-url origin).Trim()
+$currentBranch = (git branch --show-current).Trim()
+if (-not $currentBranch) {
+    throw 'Detached HEAD detected; checkout main or fix/mcp-directory-listing before updating.'
+}
+$allowedBranches = @('main', 'fix/mcp-directory-listing')
+if ($allowedBranches -notcontains $currentBranch) {
+    throw "Unapproved update branch '$currentBranch'; refusing to fetch update content."
+}
 $allowedOrigins = @(
     'https://github.com/binesheb/windows-ai-agent.git',
     'https://github.com/binesheb/windows-ai-agent',
@@ -19,10 +27,10 @@ if ($allowedOrigins -notcontains $origin) {
     throw "Untrusted origin '$origin'; refusing to fetch update content."
 }
 
-git fetch origin main
-if ($LASTEXITCODE -ne 0) { throw 'Git fetch failed.' }
+git fetch origin $currentBranch
+if ($LASTEXITCODE -ne 0) { throw "Git fetch failed for branch '$currentBranch'." }
 $local = (git rev-parse HEAD).Trim()
-$remote = (git rev-parse origin/main).Trim()
+$remote = (git rev-parse "origin/$currentBranch").Trim()
 if ($local -eq $remote) {
     Write-Host 'Windows AI Agent is up to date.'
     exit 0
@@ -32,7 +40,7 @@ if ($CheckOnly) {
     exit 10
 }
 
-git merge --ff-only origin/main
+git merge --ff-only "origin/$currentBranch"
 if ($LASTEXITCODE -ne 0) { throw 'Fast-forward update failed.' }
 
 try {

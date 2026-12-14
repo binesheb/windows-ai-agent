@@ -204,3 +204,12 @@ def test_powershell_rejects_changed_action_after_approval(monkeypatch):
         },
     )
     assert changed.status_code == 409
+
+
+def test_git_operations_are_disabled_by_default():
+    response = client.post(
+        "/git/operation",
+        headers=AUTH_HEADERS,
+        json={"repository_path": ".", "operation": "status"},
+    )
+    assert response.status_code == 403

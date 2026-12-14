@@ -15,6 +15,7 @@ from agent.core.auth import get_or_create_token, token_matches, token_path
 from agent.core.capabilities import all_capabilities
 from agent.core.config import filesystem_settings, filesystem_workspaces, filesystem_write_settings, load_config
 from agent.core.paths import evaluate_path
+from agent.core.jobs import jobs as job_manager
 from agent.core.policy import PolicyEngine
 from agent.system.filesystem import list_directory, read_text_file, write_text_file
 from agent.system.inventory import get_system_inventory
@@ -291,6 +292,7 @@ def powershell_execute(
         "duration_ms": result.duration_ms,
         "timed_out": result.timed_out,
         "output_truncated": result.output_truncated,
+        "cancelled": result.cancelled,
         "approval_status": consumed.status,
     }
 
@@ -405,4 +407,120 @@ def git_operation(
         },
     )
     return result
+
+class PowerShellJobRequest(BaseModel):
+    approval_id: str = Field(min_length=8, max_length=100)
+    command: str = Field(min_length=1, max_length=65536)
+    working_directory: str = Field(min_length=1, max_length=4096)
+    timeout_seconds: int = Field(default=600, ge=1, le=1800)
+    output_limit_bytes: int = Field(default=1048576, ge=1024, le=1048576)
+
+
+@app.post("/jobs/powershell", status_code=202)
+def start_powershell_job(
+    payload: PowerShellJobRequest,
+    _: str = Depends(require_authentication),
+) -> dict:
+    decision = policy.evaluate("powershell")
+    if not decision.allowed:
+        raise HTTPException(status_code=403, detail=decision.reason)
+
+    roots, _ = filesystem_write_settings()
+    if not roots:
+        raise HTTPException(
+            status_code=403,
+            detail="No workspace is configured with access: write",
+        )
+    directory_decision = evaluate_path(payload.working_directory, roots)
+    if not directory_decision.allowed:
+        raise HTTPException(status_code=403, detail=directory_decision.reason)
+    if not Path(directory_decision.normalized).is_dir():
+        raise HTTPException(status_code=400, detail="Working directory does not exist")
+
+    approved_action = {
+        "command": payload.command,
+        "working_directory": payload.working_directory,
+        "timeout_seconds": payload.timeout_seconds,
+        "output_limit_bytes": payload.output_limit_bytes,
+    }
+    try:
+        consumed = approvals.consume(
+            payload.approval_id,
+            "powershell",
+            approved_action,
+        )
+    except ValueError as exc:
+        audit_logger.record(
+            "powershell.job.start", "denied",
+            details={"approval_id": payload.approval_id, "reason": str(exc)},
+        )
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    try:
+        job = job_manager.start(
+            payload.command,
+            payload.working_directory,
+            allowed_roots=roots,
+            timeout_seconds=payload.timeout_seconds,
+            output_limit_bytes=payload.output_limit_bytes,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+
+    audit_logger.record(
+        "powershell.job.start", "queued",
+        details={
+            "job_id": job.job_id,
+            "approval_id": consumed.request_id,
+            "command_sha256": job.command_sha256,
+            "working_directory": job.working_directory,
+            "timeout_seconds": job.timeout_seconds,
+        },
+    )
+    return {
+        "job_id": job.job_id,
+        "status": job.status,
+        "working_directory": job.working_directory,
+        "timeout_seconds": job.timeout_seconds,
+        "output_limit_bytes": job.output_limit_bytes,
+    }
+
+
+@app.get("/jobs")
+def list_jobs(
+    limit: int = Query(default=20, ge=1, le=50),
+    _: str = Depends(require_authentication),
+) -> dict:
+    return {"jobs": job_manager.list(limit)}
+
+
+@app.get("/jobs/{job_id}")
+def get_job(
+    job_id: str,
+    _: str = Depends(require_authentication),
+) -> dict:
+    job = job_manager.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job
+
+
+@app.post("/jobs/{job_id}/cancel")
+def cancel_job(
+    job_id: str,
+    _: str = Depends(require_authentication),
+) -> dict:
+    job = job_manager.cancel(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    audit_logger.record(
+        "powershell.job.cancel",
+        job["status"],
+        details={"job_id": job_id},
+    )
+    return job
 

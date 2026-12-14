@@ -90,3 +90,28 @@ def test_execute_approved_powershell_forwards_exact_action(monkeypatch):
         "timeout_seconds": 10,
         "output_limit_bytes": 4096,
     }
+
+
+def test_write_file_forwards_to_policy_checked_api(monkeypatch):
+    monkeypatch.setattr(server, "_require", lambda capability: None)
+    captured = {}
+
+    def fake_api(method, path, *, payload=None):
+        captured.update({"method": method, "path": path, "payload": payload})
+        return {"status": "created_or_updated", "size_bytes": 5}
+
+    monkeypatch.setattr(server, "_agent_api", fake_api)
+    result = server.write_file("project/readme.txt", "hello")
+
+    assert result["size_bytes"] == 5
+    assert captured == {
+        "method": "POST",
+        "path": "/filesystem/write",
+        "payload": {"path": "project/readme.txt", "content": "hello"},
+    }
+
+
+def test_write_file_rejects_content_over_limit(monkeypatch):
+    monkeypatch.setattr(server, "_require", lambda capability: None)
+    with pytest.raises(ValueError, match="1 MiB"):
+        server.write_file("project/large.txt", "x" * 1048577)

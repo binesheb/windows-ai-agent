@@ -199,6 +199,27 @@ def _agent_api(method: str, path: str, *, payload: dict[str, Any] | None = None)
 
 
 @mcp.tool()
+def git_operation(
+    repository_path: str,
+    operation: str,
+    paths: list[str] | None = None,
+    message: str = "",
+) -> dict[str, Any]:
+    """Run a limited Git operation inside a configured write-enabled workspace."""
+    _require("git")
+    return _agent_api(
+        "POST",
+        "/git/operation",
+        payload={
+            "repository_path": repository_path,
+            "operation": operation,
+            "paths": paths or [],
+            "message": message,
+        },
+    )
+
+
+@mcp.tool()
 def write_file(path: str, content: str) -> dict[str, Any]:
     """Create or replace a UTF-8 file in a configured write-enabled workspace."""
     _require("filesystem_write")

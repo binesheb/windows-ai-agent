@@ -89,19 +89,21 @@ This status section records repository changes only; it does not claim installat
 
 | Work item | Current state | Evidence / limitation |
 |---|---|---|
-| MCP directory-listing collision | VERIFIED—CI #263 | Helper renamed and isolated for testing; PR #10 draft. |
-| Approval lifecycle | VERIFIED—CI #263 | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
-| PowerShell runner | VERIFIED—CI #263 | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
-| PowerShell REST route | VERIFIED—CI #263 | Authenticated; exact approval is consumed before execution; disabled by default. |
-| PowerShell MCP workflow | VERIFIED—CI #263 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
-| Workspace file writes | VERIFIED—CI #263 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
-| Git operations | VERIFIED—CI #263 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
-| Windows lifecycle scripts | VERIFIED—CI #246 | Install/update/stop/reset/uninstall scripts, Limited-privilege scheduled task, health checks and log rotation pass PowerShell syntax validation; physical-device install remains untested. |
-| MCP resource binding | VERIFIED—CI #246 | Access token is bound to exact Streamable HTTP resource URL /mcp. | 
+| MCP directory-listing collision | VERIFIED—CI #299 | Helper renamed and isolated for testing; PR #10 draft. |
+| Approval lifecycle | VERIFIED—CI #299 | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
+| PowerShell runner | VERIFIED—CI #299 | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
+| PowerShell REST route | VERIFIED—CI #299 | Authenticated; exact approval is consumed before execution; disabled by default. |
+| PowerShell MCP workflow | VERIFIED—CI #299 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
+| Workspace file writes | VERIFIED—CI #299 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
+| Git operations | VERIFIED—CI #299 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
+| Windows lifecycle scripts | VERIFIED—CI #299 | Install/update/stop/reset/uninstall scripts, Limited-privilege scheduled task, health checks and log rotation pass PowerShell syntax validation; physical-device install remains untested. |
+| MCP resource binding | VERIFIED—CI #299 | Access token is bound to exact Streamable HTTP resource URL /mcp. |
+| ChatGPT Desktop local plugin | VERIFIED—CI #299 | Personal marketplace registration, stdio MCP initialize/tool discovery, and Windows install/uninstall smoke test pass. Actual ChatGPT Desktop UI installation and local-thread use remain untested. | 
 | Windows PC installation and end-to-end use | NOT VERIFIED | No connected local device session is available in this workstream. |
-| Secure remote ChatGPT connection | NOT IMPLEMENTED | MCP listener remains loopback-only; tunnel/device pairing is not implemented. |
+| ChatGPT Desktop local connection | VERIFIED—CI #299 | Local stdio plugin runs on the same Windows PC; no public relay or inbound tunnel required. Desktop UI acceptance remains outstanding. |
+| Remote ChatGPT web/mobile connection | NOT IMPLEMENTED | Local stdio plugins are desktop-only; no remote relay is implemented or required for the Desktop path. |
 | GUI automation and screenshots | NOT IMPLEMENTED | Not yet exposed. |
-| Build/test orchestration | VERIFIED—CI #246 | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
+| Build/test orchestration | VERIFIED—CI #299 | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
 
 ### Validation record
 
@@ -112,6 +114,8 @@ This status section records repository changes only; it does not claim installat
 - The Python 3.11 job also executed the install lifecycle smoke test successfully: scheduled task/token creation, token reset, and uninstall/purge cleanup.
 - The lifecycle smoke test passed again on run #256 after the updater became branch-aware.
 - Run #263 extended that smoke test to start both agent processes, verify REST health and the MCP listener, and verify both ports were closed after uninstall/purge.
+- Windows Actions run #299 passed 82 tests on each Python version (246 total), including local stdio MCP initialize/tool discovery and plugin manifest/marketplace tests.
+- The Python 3.11 lifecycle smoke test also verified personal marketplace registration, plugin folder installation/removal, scheduled-task startup, REST health, MCP port readiness, token reset, and both listeners stopping after uninstall.
 - Dependency verification and PowerShell script syntax validation passed on all three jobs. One non-blocking Starlette/httpx deprecation warning remains.
 - The current repository head is **CI-verified on GitHub-hosted Windows runners**, but no implementation has been installed or end-to-end tested on the user's Windows PC.
 - No claim is made that PowerShell has executed successfully on the user's PC.
@@ -120,8 +124,8 @@ This status section records repository changes only; it does not claim installat
 ### Remaining gates before the requested milestone
 
 1. Add durable job history, streaming logs, restart recovery and build/test templates for .NET, Python and Node.js.
-2. Separate human approval from the agent's local credential using a dedicated Windows broker/service identity before any remote control is enabled.
-3. Install and acceptance-test on the actual Windows PC, including scheduled-task restart and uninstall/purge behavior.
-4. Add secure remote pairing/tunnel only after local acceptance; never expose the loopback HTTP listeners directly.
-5. Verify an end-to-end cycle on a Windows device: create project, edit files, run Git, build, run tests, collect failures, patch, and rerun.
+2. Install and acceptance-test on the actual Windows PC, including ChatGPT Desktop plugin installation, local-thread tool calls, scheduled-task restart, and uninstall/purge behavior.
+3. Separate local human approval from the agent credential with a dedicated Windows broker identity as a security hardening step.
+4. Verify an end-to-end cycle on the Windows PC: create project, edit files, run Git, build, run tests, collect failures, patch, and rerun.
+5. GUI automation and screenshots remain a later stage; remote web/mobile access is not part of the local Desktop milestone.
 

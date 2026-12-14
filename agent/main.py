@@ -349,3 +349,60 @@ def filesystem_write(
     )
     return result
 
+class GitOperationRequest(BaseModel):
+    repository_path: str = Field(min_length=1, max_length=4096)
+    operation: str = Field(min_length=1, max_length=20)
+    paths: list[str] = Field(default_factory=list, max_length=100)
+    message: str = Field(default="", max_length=500)
+
+
+@app.post("/git/operation")
+def git_operation(
+    payload: GitOperationRequest,
+    _: str = Depends(require_authentication),
+) -> dict:
+    decision = policy.evaluate("git")
+    if not decision.allowed:
+        audit_logger.record(
+            "git.operation", "denied",
+            details={"operation": payload.operation, "reason": decision.reason},
+        )
+        raise HTTPException(status_code=403, detail=decision.reason)
+
+    roots, _ = filesystem_write_settings()
+    if not roots:
+        raise HTTPException(
+            status_code=403,
+            detail="No workspace is configured with access: write",
+        )
+
+    from agent.system.git import run_git_operation
+
+    try:
+        result = run_git_operation(
+            payload.repository_path,
+            payload.operation,
+            allowed_roots=roots,
+            paths=payload.paths,
+            message=payload.message,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from exc
+
+    audit_logger.record(
+        "git.operation",
+        "timeout" if result["timed_out"] else ("success" if result["exit_code"] == 0 else "failed"),
+        details={
+            "operation": result["operation"],
+            "repository": result["repository"],
+            "exit_code": result["exit_code"],
+            "duration_ms": result["duration_ms"],
+            "output_truncated": result["output_truncated"],
+        },
+    )
+    return result
+

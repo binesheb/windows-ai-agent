@@ -61,6 +61,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $taskName = 'BNSh Windows AI Agent'
           $tokenPath = Join-Path $env:LOCALAPPDATA 'WindowsAIAgent\auth.token'
+          $marketplacePath = Join-Path $env:USERPROFILE '.agents\plugins\marketplace.json'
+          $pluginPath = Join-Path $env:USERPROFILE '.codex\plugins\bnsh-windows-agent'
           try {
             .\tools\install.ps1
             if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) {
@@ -68,6 +70,13 @@ jobs:
             }
             if (-not (Test-Path -LiteralPath $tokenPath)) {
               throw 'Installer did not create the local token.'
+            }
+            if (-not (Test-Path -LiteralPath $pluginPath)) {
+              throw 'Installer did not copy the ChatGPT Desktop plugin.'
+            }
+            $marketplace = Get-Content -LiteralPath $marketplacePath -Raw | ConvertFrom-Json
+            if (-not ($marketplace.plugins | Where-Object { $_.name -eq 'bnsh-windows-agent' })) {
+              throw 'Installer did not register the BNSh plugin in the personal marketplace.'
             }
             $mcpReady = $false
             $mcpDeadline = (Get-Date).AddSeconds(20)
@@ -92,6 +101,13 @@ jobs:
           }
           if (Test-Path -LiteralPath $tokenPath) {
             throw 'Purge did not remove local agent data.'
+          }
+          if (Test-Path -LiteralPath $pluginPath) {
+            throw 'Uninstaller did not remove the BNSh ChatGPT plugin.'
+          }
+          $marketplace = Get-Content -LiteralPath $marketplacePath -Raw | ConvertFrom-Json
+          if ($marketplace.plugins | Where-Object { $_.name -eq 'bnsh-windows-agent' }) {
+            throw 'Uninstaller did not remove the BNSh marketplace entry.'
           }
           if (Test-NetConnection -ComputerName 127.0.0.1 -Port 8765 -InformationLevel Quiet) {
             throw 'REST API process remained listening after uninstall.'

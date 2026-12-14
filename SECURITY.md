@@ -2,22 +2,29 @@
 
 ## Threat model
 
-This agent is designed to control a local Windows workstation on behalf of an authorized user. The primary security goal is to prevent an AI request, malicious input, compromised dependency, or remote caller from obtaining unrestricted control.
+This agent controls a local Windows workstation for an authorized user. The security goal is to prevent an AI request, malicious input, compromised dependency, or remote caller from obtaining unintended control.
 
 ## Non-negotiable defaults
 
-- Bind to `127.0.0.1` unless remote access is deliberately configured.
+- Bind REST and MCP listeners to `127.0.0.1` only.
 - Deny capabilities unless explicitly enabled.
-- Never execute arbitrary shell commands in the base agent.
-- Require approval for sensitive actions.
-- Keep secrets outside the repository.
-- Log security-relevant actions.
-- Provide a local emergency disable mechanism.
+- Require authentication for protected endpoints.
+- Require exact-action approval for PowerShell execution.
+- Keep tokens outside the repository and never print them in installer output.
+- Log security-relevant actions without logging script contents or credentials.
+- Provide a local stop/uninstall mechanism.
+- Never expose the current listeners through a public tunnel or router port-forward.
 
-## Sensitive capabilities
+## PowerShell execution boundary
 
-Examples include modifying services, firewall configuration, user accounts, protected files, software installation, and unrestricted PowerShell. These capabilities must have explicit policy entries and tests before implementation.
+PowerShell is disabled by default. If an administrator enables it, scripts run with the permissions of the Windows account hosting the agent. The working directory is only the process starting directory; it is not a sandbox or filesystem/network boundary.
+
+Approval requests expire, bind to the exact action, and are single-use. The approval queue is in-memory and is lost on restart. The Approval Center currently uses the same local agent token; it is not a separate Windows security identity. A dedicated Windows broker/service identity and independent approval channel are required before any remote control is implemented.
+
+## Workspace and Git boundary
+
+Filesystem writes require both an enabled capability and an explicit write workspace. Git is limited to local status/diff/log/branch/add/commit operations inside write-enabled workspaces; push/pull/fetch are not exposed. Git working-tree and metadata directories are checked against workspace boundaries. Enabling Git should still be limited to repositories whose contents and local Git configuration are trusted.
 
 ## Reporting vulnerabilities
 
-Do not publish credentials, tokens, private keys, or an exploit against a real machine in an issue. Report security-sensitive defects privately to the repository owner and include reproduction steps, affected component, impact, and mitigation where possible.
+Do not publish credentials, tokens, private keys, or exploits against real machines in public issues. Report security-sensitive defects privately to the repository owner and include reproduction steps, affected component, impact, and mitigation where possible.

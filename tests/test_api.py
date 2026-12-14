@@ -228,3 +228,78 @@ def test_long_running_jobs_are_disabled_by_default():
         },
     )
     assert response.status_code == 403
+
+
+def test_build_job_api_consumes_exact_approval_and_queues(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from agent.core.policy import Risk
+
+    original_evaluate = agent_main.policy.evaluate
+    monkeypatch.setattr(
+        agent_main.policy,
+        "evaluate",
+        lambda capability: Decision(True, True, "enabled", Risk.DANGEROUS)
+        if capability == "powershell"
+        else original_evaluate(capability),
+    )
+    monkeypatch.setattr(
+        agent_main,
+        "filesystem_write_settings",
+        lambda: ([str(tmp_path)], 1048576),
+    )
+
+    action = {
+        "command": "dotnet test",
+        "working_directory": str(tmp_path),
+        "timeout_seconds": 900,
+        "output_limit_bytes": 8192,
+    }
+    created = client.post(
+        "/approvals",
+        headers=AUTH_HEADERS,
+        json={
+            "capability": "powershell",
+            "reason": "Test build job",
+            "action": action,
+        },
+    )
+    assert created.status_code == 201
+    approval_id = created.json()["request_id"]
+    decided = client.post(
+        f"/approvals/{approval_id}/decision",
+        headers=AUTH_HEADERS,
+        json={"decision": "approved"},
+    )
+    assert decided.status_code == 200
+
+    captured = {}
+    monkeypatch.setattr(
+        agent_main.job_manager,
+        "start",
+        lambda command, working_directory, **kwargs: captured.update(
+            {"command": command, "working_directory": working_directory, **kwargs}
+        )
+        or SimpleNamespace(
+            job_id="job_test123456",
+            status="queued",
+            working_directory=str(tmp_path),
+            timeout_seconds=900,
+            output_limit_bytes=8192,
+            command_sha256="a" * 64,
+        ),
+    )
+    response = client.post(
+        "/jobs/powershell",
+        headers=AUTH_HEADERS,
+        json={"approval_id": approval_id, **action},
+    )
+
+    assert response.status_code == 202
+    assert response.json()["job_id"] == "job_test123456"
+    assert captured == {
+        "command": "dotnet test",
+        "working_directory": str(tmp_path),
+        "allowed_roots": [str(tmp_path)],
+        "timeout_seconds": 900,
+        "output_limit_bytes": 8192,
+    }

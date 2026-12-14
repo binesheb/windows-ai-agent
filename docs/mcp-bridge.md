@@ -13,7 +13,7 @@ The Windows AI Agent exposes a separate Model Context Protocol (MCP) bridge for 
 - There is deliberately no MCP tool to approve or deny an operation.
 - Approvals expire after five minutes by default, are bound to a canonical SHA-256 digest of the action, and can be consumed once.
 - PowerShell runs with a 120-second maximum timeout, a 64 KiB script limit, and a maximum 1 MiB output capture per stream.
-- No filesystem write, process control, service control, Git, Docker, or network-control tool is exposed yet.
+- Workspace-scoped filesystem writes are exposed through `write_file`, but remain disabled by default and require an explicit `access: write` workspace plus the `filesystem_write` policy capability. Process control, service control, Git, Docker, and network-control tools are not exposed yet.
 
 The approval queue is currently in memory. Restarting the agent invalidates pending approvals. This is fail-closed, but persistent approval storage is still future work.
 
@@ -47,6 +47,7 @@ Read-only:
 - `list_workspaces`
 - `list_directory`
 - `read_file`
+- `write_file` (disabled unless policy and a write-enabled workspace are configured)
 - `get_capabilities`
 
 Approval-gated PowerShell (available only when policy enables the capability):

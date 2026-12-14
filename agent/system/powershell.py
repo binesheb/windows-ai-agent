@@ -12,7 +12,7 @@ from typing import BinaryIO
 
 
 DEFAULT_TIMEOUT_SECONDS = 30
-MAX_TIMEOUT_SECONDS = 120
+MAX_TIMEOUT_SECONDS = 1800
 DEFAULT_OUTPUT_LIMIT_BYTES = 256 * 1024
 MAX_OUTPUT_LIMIT_BYTES = 1024 * 1024
 READ_CHUNK_BYTES = 8192
@@ -27,6 +27,7 @@ class PowerShellResult:
     duration_ms: int
     timed_out: bool
     output_truncated: bool
+    cancelled: bool = False
 
 
 def _find_powershell() -> str:
@@ -87,6 +88,8 @@ def run_powershell(
     *,
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
     output_limit_bytes: int = DEFAULT_OUTPUT_LIMIT_BYTES,
+    working_directory: str | Path | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> PowerShellResult:
     """Execute an explicitly approved PowerShell script with bounded resources.
 
@@ -100,7 +103,7 @@ def run_powershell(
     if len(script.encode("utf-8")) > 65_536:
         raise ValueError("PowerShell script exceeds 64 KiB")
     if not 1 <= timeout_seconds <= MAX_TIMEOUT_SECONDS:
-        raise ValueError("Timeout must be between 1 and 120 seconds")
+        raise ValueError("Timeout must be between 1 and 1800 seconds")
     if not 1024 <= output_limit_bytes <= MAX_OUTPUT_LIMIT_BYTES:
         raise ValueError("Output limit must be between 1 KiB and 1 MiB")
 
@@ -124,6 +127,7 @@ def run_powershell(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         shell=False,
+        cwd=str(working_directory) if working_directory is not None else None,
         close_fds=True,
         start_new_session=(os.name != "nt"),
     )
@@ -143,6 +147,7 @@ def run_powershell(
     stderr_thread.start()
 
     timed_out = False
+    cancelled = False
     try:
         assert process.stdin is not None
         try:
@@ -150,10 +155,21 @@ def run_powershell(
             process.stdin.close()
         except BrokenPipeError:
             pass
-        process.wait(timeout=timeout_seconds)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        _terminate_process_tree(process)
+        deadline = started + timeout_seconds
+        while process.poll() is None:
+            if cancel_event is not None and cancel_event.is_set():
+                cancelled = True
+                _terminate_process_tree(process)
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                timed_out = True
+                _terminate_process_tree(process)
+                break
+            try:
+                process.wait(timeout=min(0.2, remaining))
+            except subprocess.TimeoutExpired:
+                continue
 
     stdout_thread.join(timeout=5)
     stderr_thread.join(timeout=5)
@@ -172,4 +188,5 @@ def run_powershell(
         duration_ms=duration_ms,
         timed_out=timed_out,
         output_truncated=bool(stdout_capture.get("truncated")) or bool(stderr_capture.get("truncated")),
+        cancelled=cancelled,
     )

@@ -9,7 +9,8 @@ import yaml
 CONFIG_PATH = Path("config/agent.yml")
 
 
-def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
+def load_config(path: Path | None = None) -> dict[str, Any]:
+    path = CONFIG_PATH if path is None else path
     if not path.exists():
         return {}
     with path.open("r", encoding="utf-8") as handle:

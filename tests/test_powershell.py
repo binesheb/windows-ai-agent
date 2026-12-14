@@ -17,7 +17,7 @@ def test_rejects_script_over_limit():
         powershell.run_powershell("x" * 65537)
 
 
-@pytest.mark.parametrize("timeout", [0, 121])
+@pytest.mark.parametrize("timeout", [0, 1801])
 def test_rejects_invalid_timeout(timeout):
     with pytest.raises(ValueError, match="Timeout"):
         powershell.run_powershell("Get-Date", timeout_seconds=timeout)
@@ -73,7 +73,7 @@ def test_runner_sends_script_over_stdin_without_shell(monkeypatch):
 
     assert captured["shell"] is False
     assert captured["command"][-2:] == ["-Command", "-"]
-    assert captured["timeout"] == 5
+    assert 0 < captured["timeout"] <= 0.2
     assert result.exit_code == 0
     assert result.stdout == "ok"
     assert result.timed_out is False

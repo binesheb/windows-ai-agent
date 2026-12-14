@@ -89,21 +89,21 @@ This status section records repository changes only; it does not claim installat
 
 | Work item | Current state | Evidence / limitation |
 |---|---|---|
-| MCP directory-listing collision | VERIFIED—CI #299 | Helper renamed and isolated for testing; PR #10 draft. |
-| Approval lifecycle | VERIFIED—CI #299 | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
-| PowerShell runner | VERIFIED—CI #299 | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
-| PowerShell REST route | VERIFIED—CI #299 | Authenticated; exact approval is consumed before execution; disabled by default. |
-| PowerShell MCP workflow | VERIFIED—CI #299 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
-| Workspace file writes | VERIFIED—CI #299 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
-| Git operations | VERIFIED—CI #299 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
-| Windows lifecycle scripts | VERIFIED—CI #299 | Install/update/stop/reset/uninstall scripts, Limited-privilege scheduled task, health checks and log rotation pass PowerShell syntax validation; physical-device install remains untested. |
-| MCP resource binding | VERIFIED—CI #299 | Access token is bound to exact Streamable HTTP resource URL /mcp. |
-| ChatGPT Desktop local plugin | VERIFIED—CI #299 | Personal marketplace registration, stdio MCP initialize/tool discovery, and Windows install/uninstall smoke test pass. Actual ChatGPT Desktop UI installation and local-thread use remain untested. | 
+| MCP directory-listing collision | VERIFIED—CI #307 | Helper renamed and isolated for testing; PR #10 draft. |
+| Approval lifecycle | VERIFIED—CI #307 | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
+| PowerShell runner | VERIFIED—CI #307 | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
+| PowerShell REST route | VERIFIED—CI #307 | Authenticated; exact approval is consumed before execution; disabled by default. |
+| PowerShell MCP workflow | VERIFIED—CI #307 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
+| Workspace file writes | VERIFIED—CI #307 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
+| Git operations | VERIFIED—CI #307 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
+| Windows lifecycle scripts | VERIFIED—CI #307 | Install/update/stop/reset/uninstall scripts, Limited-privilege scheduled task, health checks and log rotation pass PowerShell syntax validation; physical-device install remains untested. |
+| MCP resource binding | VERIFIED—CI #307 | Access token is bound to exact Streamable HTTP resource URL /mcp. |
+| ChatGPT Desktop local plugin | VERIFIED—CI #307 | Personal marketplace registration, stdio MCP initialize/tool discovery, and Windows install/uninstall smoke test pass. Actual ChatGPT Desktop UI installation and local-thread use remain untested. | 
 | Windows PC installation and end-to-end use | NOT VERIFIED | No connected local device session is available in this workstream. |
-| ChatGPT Desktop local connection | VERIFIED—CI #299 | Local stdio plugin runs on the same Windows PC; no public relay or inbound tunnel required. Desktop UI acceptance remains outstanding. |
+| ChatGPT Desktop local connection | VERIFIED—CI #307 | Local stdio plugin runs on the same Windows PC; no public relay or inbound tunnel required. Desktop UI acceptance remains outstanding. |
 | Remote ChatGPT web/mobile connection | NOT IMPLEMENTED | Local stdio plugins are desktop-only; no remote relay is implemented or required for the Desktop path. |
 | GUI automation and screenshots | NOT IMPLEMENTED | Not yet exposed. |
-| Build/test orchestration | VERIFIED—CI #299 | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
+| Build/test orchestration | VERIFIED—CI #307 | Async approved PowerShell jobs up to 30 minutes, two concurrent jobs, 50 in-memory records, bounded output, status retrieval and cancellation. Job history is not durable. |
 
 ### Validation record
 

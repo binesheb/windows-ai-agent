@@ -68,6 +68,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Failed to initialize the local agent credentia
 
 $dataRoot = Join-Path $env:LOCALAPPDATA 'WindowsAIAgent'
 New-Item -ItemType Directory -Path (Join-Path $dataRoot 'logs') -Force | Out-Null
+Set-Content -LiteralPath (Join-Path $dataRoot 'agent-root.txt') -Value $root -Encoding utf8
+& $venvPython (Join-Path $root 'tools\manage_plugin.py') install --repo-root $root
+if ($LASTEXITCODE -ne 0) { throw 'Failed to register the ChatGPT Desktop local plugin.' }
 $taskName = 'BNSh Windows AI Agent'
 $currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $powerShell = (Get-Command powershell.exe).Source

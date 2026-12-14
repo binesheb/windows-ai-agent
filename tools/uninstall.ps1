@@ -11,13 +11,21 @@ $pluginManager = Join-Path $root 'tools\manage_plugin.py'
 $venvPython = Join-Path $root '.venv\Scripts\python.exe'
 $systemPython = Get-Command python.exe -ErrorAction SilentlyContinue
 if (Test-Path -LiteralPath $pluginManager) {
-    if (Test-Path -LiteralPath $venvPython) {
-        & $venvPython $pluginManager uninstall
-        if ($LASTEXITCODE -ne 0) { throw 'Failed to remove ChatGPT Desktop plugin registration.' }
+    try {
+        if (Test-Path -LiteralPath $venvPython) {
+            & $venvPython $pluginManager uninstall
+            if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not remove the ChatGPT Desktop plugin registration.' }
+        }
+        elseif ($systemPython) {
+            & $systemPython.Source $pluginManager uninstall
+            if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not remove the ChatGPT Desktop plugin registration.' }
+        }
+        else {
+            Write-Warning 'Python is unavailable; remove the BNSh plugin entry from the personal marketplace manually.'
+        }
     }
-    elseif ($systemPython) {
-        & $systemPython.Source $pluginManager uninstall
-        if ($LASTEXITCODE -ne 0) { throw 'Failed to remove ChatGPT Desktop plugin registration.' }
+    catch {
+        Write-Warning "ChatGPT Desktop plugin cleanup failed: $_"
     }
 }
 

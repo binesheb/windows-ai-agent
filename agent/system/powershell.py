@@ -2,17 +2,20 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
-import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 
 DEFAULT_TIMEOUT_SECONDS = 30
 MAX_TIMEOUT_SECONDS = 120
 DEFAULT_OUTPUT_LIMIT_BYTES = 256 * 1024
 MAX_OUTPUT_LIMIT_BYTES = 1024 * 1024
+READ_CHUNK_BYTES = 8192
 
 
 @dataclass(frozen=True)
@@ -38,16 +41,24 @@ def _terminate_process_tree(process: subprocess.Popen[bytes]) -> None:
     if process.poll() is not None:
         return
     if os.name == "nt":
-        subprocess.run(
-            ["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-            timeout=10,
-        )
+        try:
+            subprocess.run(
+                ["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            process.kill()
     else:
-        process.kill()
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except OSError:
+            process.kill()
     try:
         process.wait(timeout=5)
     except subprocess.TimeoutExpired:
@@ -55,12 +66,20 @@ def _terminate_process_tree(process: subprocess.Popen[bytes]) -> None:
         process.wait(timeout=5)
 
 
-def _read_limited(stream, limit: int) -> tuple[str, bool]:
-    stream.seek(0, os.SEEK_END)
-    size = stream.tell()
-    stream.seek(0)
-    data = stream.read(limit)
-    return data.decode("utf-8", errors="replace"), size > limit
+def _drain_limited(stream: BinaryIO, limit: int, output: dict[str, object]) -> None:
+    captured = bytearray()
+    truncated = False
+    while True:
+        chunk = stream.read(READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        remaining = limit - len(captured)
+        if remaining > 0:
+            captured.extend(chunk[:remaining])
+        if len(chunk) > remaining:
+            truncated = True
+    output["data"] = bytes(captured)
+    output["truncated"] = truncated
 
 
 def run_powershell(
@@ -73,7 +92,8 @@ def run_powershell(
 
     This function does not perform policy or approval checks; callers must do
     those immediately before invoking it. Script text is sent on stdin, never
-    interpolated into the process argument string.
+    interpolated into the process argument string. Output readers retain at
+    most output_limit_bytes per stream while draining excess bytes.
     """
     if not isinstance(script, str) or not script.strip():
         raise ValueError("PowerShell script must not be empty")
@@ -96,30 +116,54 @@ def run_powershell(
         "-",
     ]
     started = time.monotonic()
+    stdout_capture: dict[str, object] = {}
+    stderr_capture: dict[str, object] = {}
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        shell=False,
+        close_fds=True,
+        start_new_session=(os.name != "nt"),
+    )
+    assert process.stdout is not None
+    assert process.stderr is not None
+    stdout_thread = threading.Thread(
+        target=_drain_limited,
+        args=(process.stdout, output_limit_bytes, stdout_capture),
+        daemon=True,
+    )
+    stderr_thread = threading.Thread(
+        target=_drain_limited,
+        args=(process.stderr, output_limit_bytes, stderr_capture),
+        daemon=True,
+    )
+    stdout_thread.start()
+    stderr_thread.start()
+
     timed_out = False
-
-    with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
-        process = subprocess.Popen(
-            command,
-            stdin=subprocess.PIPE,
-            stdout=stdout_file,
-            stderr=stderr_file,
-            shell=False,
-            close_fds=True,
-        )
+    try:
+        assert process.stdin is not None
         try:
-            process.communicate(
-                input=script.encode("utf-8"),
-                timeout=timeout_seconds,
-            )
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            _terminate_process_tree(process)
+            process.stdin.write(script.encode("utf-8"))
+            process.stdin.close()
+        except BrokenPipeError:
+            pass
+        process.wait(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        _terminate_process_tree(process)
 
-        duration_ms = int((time.monotonic() - started) * 1000)
-        stdout, stdout_truncated = _read_limited(stdout_file, output_limit_bytes)
-        stderr, stderr_truncated = _read_limited(stderr_file, output_limit_bytes)
+    stdout_thread.join(timeout=5)
+    stderr_thread.join(timeout=5)
+    if stdout_thread.is_alive() or stderr_thread.is_alive():
+        _terminate_process_tree(process)
+        raise RuntimeError("PowerShell output streams did not close after process termination")
 
+    duration_ms = int((time.monotonic() - started) * 1000)
+    stdout = bytes(stdout_capture.get("data", b"")).decode("utf-8", errors="replace")
+    stderr = bytes(stderr_capture.get("data", b"")).decode("utf-8", errors="replace")
     return PowerShellResult(
         executable=Path(executable).name,
         exit_code=process.returncode if process.returncode is not None else -1,
@@ -127,5 +171,5 @@ def run_powershell(
         stderr=stderr,
         duration_ms=duration_ms,
         timed_out=timed_out,
-        output_truncated=stdout_truncated or stderr_truncated,
+        output_truncated=bool(stdout_capture.get("truncated")) or bool(stderr_capture.get("truncated")),
     )

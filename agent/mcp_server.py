@@ -47,6 +47,7 @@ class LocalAgentTokenVerifier(TokenVerifier):
             token=token,
             client_id="local-ai",
             scopes=["windows:read", "windows:execute"],
+            resource=MCP_RESOURCE_URL,
         )
 
 
@@ -66,6 +67,7 @@ mcp = FastMCP(
         issuer_url=AnyHttpUrl("https://localhost.invalid"),
         resource_server_url=AnyHttpUrl(MCP_RESOURCE_URL),
         required_scopes=["windows:read"],
+        validate_token_resource=True,
     ),
 )
 

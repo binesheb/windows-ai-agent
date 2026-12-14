@@ -89,13 +89,13 @@ This status section records repository changes only; it does not claim installat
 
 | Work item | Current state | Evidence / limitation |
 |---|---|---|
-| MCP directory-listing collision | VERIFIED—CI #240 | Helper renamed and isolated for testing; PR #10 draft. |
-| Approval lifecycle | VERIFIED—CI #240 | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
-| PowerShell runner | VERIFIED—CI #240 | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
-| PowerShell REST route | VERIFIED—CI #240 | Authenticated; exact approval is consumed before execution; disabled by default. |
-| PowerShell MCP workflow | VERIFIED—CI #240 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
-| Workspace file writes | VERIFIED—CI #240 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
-| Git operations | VERIFIED—CI #240 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
+| MCP directory-listing collision | VERIFIED—CI #256 | Helper renamed and isolated for testing; PR #10 draft. |
+| Approval lifecycle | VERIFIED—CI #256 | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
+| PowerShell runner | VERIFIED—CI #256 | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
+| PowerShell REST route | VERIFIED—CI #256 | Authenticated; exact approval is consumed before execution; disabled by default. |
+| PowerShell MCP workflow | VERIFIED—CI #256 | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
+| Workspace file writes | VERIFIED—CI #256 | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
+| Git operations | VERIFIED—CI #256 | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
 | Windows lifecycle scripts | VERIFIED—CI #246 | Install/update/stop/reset/uninstall scripts, Limited-privilege scheduled task, health checks and log rotation pass PowerShell syntax validation; physical-device install remains untested. |
 | MCP resource binding | VERIFIED—CI #246 | Access token is bound to exact Streamable HTTP resource URL /mcp. | 
 | Windows PC installation and end-to-end use | NOT VERIFIED | No connected local device session is available in this workstream. |
@@ -110,6 +110,7 @@ This status section records repository changes only; it does not claim installat
 - Windows Actions run #246 completed successfully on Python 3.11, 3.12, and 3.13. Each job passed 75 tests (225 successful test executions across the matrix).
 - The run includes the asynchronous job manager, API/MCP job tools, installer/update/stop/reset/uninstall scripts, linked-worktree metadata checks, and exact MCP /mcp resource binding.
 - The Python 3.11 job also executed the install lifecycle smoke test successfully: scheduled task/token creation, token reset, and uninstall/purge cleanup.
+- The same lifecycle smoke test passed again on run #256 after the updater was changed to follow the checked-out branch.
 - Dependency verification and PowerShell script syntax validation passed on all three jobs. One non-blocking Starlette/httpx deprecation warning remains.
 - The current repository head is **CI-verified on GitHub-hosted Windows runners**, but no implementation has been installed or end-to-end tested on the user's Windows PC.
 - No claim is made that PowerShell has executed successfully on the user's PC.

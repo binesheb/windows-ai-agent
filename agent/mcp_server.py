@@ -13,6 +13,7 @@ the REST API, supplied as an MCP Bearer token.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import httpx
@@ -387,5 +388,13 @@ def cancel_job(job_id: str) -> dict[str, Any]:
     return _agent_api("POST", f"/jobs/{job_id}/cancel")
 
 
+def selected_transport() -> str:
+    """Select HTTP or local stdio transport without exposing a network listener."""
+    transport = os.environ.get("BNSH_MCP_TRANSPORT", "streamable-http").strip().lower()
+    if transport not in {"stdio", "streamable-http"}:
+        raise ValueError("BNSH_MCP_TRANSPORT must be 'stdio' or 'streamable-http'")
+    return transport
+
+
 if __name__ == "__main__":
-    mcp.run(transport="streamable-http")
+    mcp.run(transport=selected_transport())

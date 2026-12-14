@@ -148,28 +148,27 @@ def run_powershell(
 
     timed_out = False
     cancelled = False
+    assert process.stdin is not None
     try:
-        assert process.stdin is not None
+        process.stdin.write(script.encode("utf-8"))
+        process.stdin.close()
+    except BrokenPipeError:
+        pass
+    deadline = started + timeout_seconds
+    while process.poll() is None:
+        if cancel_event is not None and cancel_event.is_set():
+            cancelled = True
+            _terminate_process_tree(process)
+            break
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            timed_out = True
+            _terminate_process_tree(process)
+            break
         try:
-            process.stdin.write(script.encode("utf-8"))
-            process.stdin.close()
-        except BrokenPipeError:
-            pass
-        deadline = started + timeout_seconds
-        while process.poll() is None:
-            if cancel_event is not None and cancel_event.is_set():
-                cancelled = True
-                _terminate_process_tree(process)
-                break
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                timed_out = True
-                _terminate_process_tree(process)
-                break
-            try:
-                process.wait(timeout=min(0.2, remaining))
-            except subprocess.TimeoutExpired:
-                continue
+            process.wait(timeout=min(0.2, remaining))
+        except subprocess.TimeoutExpired:
+            continue
 
     stdout_thread.join(timeout=5)
     stderr_thread.join(timeout=5)

@@ -115,3 +115,67 @@ def test_write_file_rejects_content_over_limit(monkeypatch):
     monkeypatch.setattr(server, "_require", lambda capability: None)
     with pytest.raises(ValueError, match="1 MiB"):
         server.write_file("project/large.txt", "x" * 1048577)
+
+
+def test_request_build_job_approval_binds_directory_and_limits(monkeypatch):
+    monkeypatch.setattr(server, "_require", lambda capability: None)
+    captured = {}
+
+    def fake_api(method, path, *, payload=None):
+        captured.update({"method": method, "path": path, "payload": payload})
+        return {
+            "request_id": "apr_build123456",
+            "status": "pending",
+            "expires_at": "2030-01-01T00:00:00+00:00",
+        }
+
+    monkeypatch.setattr(server, "_agent_api", fake_api)
+    result = server.request_build_job_approval("pytest -q", "C:/work/project", 900, 8192)
+
+    assert result["approval_id"] == "apr_build123456"
+    assert captured["path"] == "/approvals"
+    assert captured["payload"]["action"] == {
+        "command": "pytest -q",
+        "working_directory": "C:/work/project",
+        "timeout_seconds": 900,
+        "output_limit_bytes": 8192,
+    }
+
+
+def test_start_approved_build_job_forwards_exact_action(monkeypatch):
+    monkeypatch.setattr(server, "_require", lambda capability: None)
+    captured = {}
+
+    def fake_api(method, path, *, payload=None):
+        captured.update({"method": method, "path": path, "payload": payload})
+        return {"job_id": "job_123", "status": "queued"}
+
+    monkeypatch.setattr(server, "_agent_api", fake_api)
+    result = server.start_approved_build_job(
+        "apr_build123456", "pytest -q", "C:/work/project", 900, 8192
+    )
+
+    assert result["job_id"] == "job_123"
+    assert captured["path"] == "/jobs/powershell"
+    assert captured["payload"] == {
+        "approval_id": "apr_build123456",
+        "command": "pytest -q",
+        "working_directory": "C:/work/project",
+        "timeout_seconds": 900,
+        "output_limit_bytes": 8192,
+    }
+
+
+def test_get_and_cancel_job_use_local_api(monkeypatch):
+    monkeypatch.setattr(server, "_require", lambda capability: None)
+    calls = []
+
+    def fake_api(method, path, *, payload=None):
+        calls.append((method, path))
+        return {"job_id": "job_123", "status": "running"}
+
+    monkeypatch.setattr(server, "_agent_api", fake_api)
+    server.get_job("job_123")
+    server.cancel_job("job_123")
+
+    assert calls == [("GET", "/jobs/job_123"), ("POST", "/jobs/job_123/cancel")]

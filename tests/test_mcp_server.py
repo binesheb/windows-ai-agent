@@ -179,3 +179,14 @@ def test_get_and_cancel_job_use_local_api(monkeypatch):
     server.cancel_job("job_123")
 
     assert calls == [("GET", "/jobs/job_123"), ("POST", "/jobs/job_123/cancel")]
+
+
+def test_mcp_token_is_bound_to_exact_streamable_http_resource(monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(server, "token_matches", lambda candidate: candidate == "test-token")
+    token = asyncio.run(server.LocalAgentTokenVerifier().verify_token("test-token"))
+
+    assert token is not None
+    assert token.resource == server.MCP_RESOURCE_URL
+    assert server.MCP_RESOURCE_URL == "http://127.0.0.1:8766/mcp"

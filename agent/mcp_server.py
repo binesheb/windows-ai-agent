@@ -24,7 +24,7 @@ from agent.core.auth import token_matches
 from agent.core.config import filesystem_settings, filesystem_workspaces
 from agent.core.paths import evaluate_path
 from agent.core.policy import PolicyEngine
-from agent.system.filesystem import list_directory, read_text_file
+from agent.system.filesystem import list_directory as list_directory_entries, read_text_file
 from agent.system.inventory import get_system_inventory
 from agent.system.services import get_service_inventory
 
@@ -137,7 +137,7 @@ def list_directory(path: str = ".", limit: int = 500) -> dict[str, Any]:
     target = Path(decision.normalized)
     if not target.is_dir():
         raise ValueError("Path is not a directory")
-    entries = list_directory(target, min(limit, configured_limit))
+    entries = list_directory_entries(target, min(limit, configured_limit))
     return {"path": str(target), "count": len(entries), "entries": entries}
 
 

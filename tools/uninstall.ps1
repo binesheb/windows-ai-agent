@@ -17,6 +17,10 @@ if ($PurgeData) {
     if (Test-Path -LiteralPath $dataRoot) {
         Remove-Item -LiteralPath $dataRoot -Recurse -Force
     }
+    $auditLogs = Join-Path $root 'logs'
+    if (Test-Path -LiteralPath $auditLogs) {
+        Remove-Item -LiteralPath $auditLogs -Recurse -Force
+    }
 }
 Write-Host 'BNSh Windows AI Agent scheduled task removed.'
 if ($PurgeData) {

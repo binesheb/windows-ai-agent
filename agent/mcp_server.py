@@ -55,9 +55,9 @@ policy = PolicyEngine()
 mcp = FastMCP(
     "Windows AI Agent",
     instructions=(
-        "Security-first Windows computer access. Read-only MCP bridge. "
-        "Never assume write or control capability exists; inspect policy "
-        "before requesting an operation."
+        "Security-first Windows computer access. Read-only inspection plus explicitly "
+        "approval-gated PowerShell. The local user must approve each exact operation. "
+        "Never assume a disabled capability is available."
     ),
     stateless_http=True,
     json_response=True,

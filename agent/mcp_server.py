@@ -303,5 +303,90 @@ def execute_approved_powershell(
     )
 
 
+@mcp.tool()
+def request_build_job_approval(
+    command: str,
+    working_directory: str,
+    timeout_seconds: int = 600,
+    output_limit_bytes: int = 1048576,
+) -> dict[str, Any]:
+    """Request local-user approval for a long-running build/test script."""
+    _require("powershell")
+    if not command.strip() or len(command.encode("utf-8")) > 65536:
+        raise ValueError("Command must contain 1 to 65536 UTF-8 bytes")
+    if not 1 <= timeout_seconds <= 1800:
+        raise ValueError("Timeout must be between 1 and 1800 seconds")
+    if not 1024 <= output_limit_bytes <= 1048576:
+        raise ValueError("Output limit must be between 1 KiB and 1 MiB")
+    action = {
+        "command": command,
+        "working_directory": working_directory,
+        "timeout_seconds": timeout_seconds,
+        "output_limit_bytes": output_limit_bytes,
+    }
+    request = _agent_api(
+        "POST",
+        "/approvals",
+        payload={
+            "capability": "powershell",
+            "reason": "ChatGPT requested a long-running build/test job. Review the exact script and working directory.",
+            "action": action,
+        },
+    )
+    return {
+        "approval_id": request["request_id"],
+        "status": request["status"],
+        "expires_at": request["expires_at"],
+        "approval_center": "http://127.0.0.1:8765/approval-ui",
+        "instruction": "Review and approve this exact build/test job in the local Approval Center. The MCP bridge cannot approve it.",
+    }
+
+
+@mcp.tool()
+def start_approved_build_job(
+    approval_id: str,
+    command: str,
+    working_directory: str,
+    timeout_seconds: int = 600,
+    output_limit_bytes: int = 1048576,
+) -> dict[str, Any]:
+    """Start a build/test job after the local user approves its exact action."""
+    _require("powershell")
+    return _agent_api(
+        "POST",
+        "/jobs/powershell",
+        payload={
+            "approval_id": approval_id,
+            "command": command,
+            "working_directory": working_directory,
+            "timeout_seconds": timeout_seconds,
+            "output_limit_bytes": output_limit_bytes,
+        },
+    )
+
+
+@mcp.tool()
+def get_job(job_id: str) -> dict[str, Any]:
+    """Get a build/test job's current status and bounded output."""
+    _require("powershell")
+    return _agent_api("GET", f"/jobs/{job_id}")
+
+
+@mcp.tool()
+def list_jobs(limit: int = 20) -> dict[str, Any]:
+    """List recent build/test jobs."""
+    _require("powershell")
+    if not 1 <= limit <= 50:
+        raise ValueError("Limit must be between 1 and 50")
+    return _agent_api("GET", f"/jobs?limit={limit}")
+
+
+@mcp.tool()
+def cancel_job(job_id: str) -> dict[str, Any]:
+    """Request cancellation of a running build/test job."""
+    _require("powershell")
+    return _agent_api("POST", f"/jobs/{job_id}/cancel")
+
+
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")

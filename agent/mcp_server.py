@@ -368,14 +368,14 @@ def start_approved_build_job(
 @mcp.tool()
 def get_job(job_id: str) -> dict[str, Any]:
     """Get a build/test job's current status and bounded output."""
-    _require("powershell")
+    _require("process_read")
     return _agent_api("GET", f"/jobs/{job_id}")
 
 
 @mcp.tool()
 def list_jobs(limit: int = 20) -> dict[str, Any]:
     """List recent build/test jobs."""
-    _require("powershell")
+    _require("process_read")
     if not 1 <= limit <= 50:
         raise ValueError("Limit must be between 1 and 50")
     return _agent_api("GET", f"/jobs?limit={limit}")
@@ -383,8 +383,7 @@ def list_jobs(limit: int = 20) -> dict[str, Any]:
 
 @mcp.tool()
 def cancel_job(job_id: str) -> dict[str, Any]:
-    """Request cancellation of a running build/test job."""
-    _require("powershell")
+    """Request cancellation of a running build/test job, even if execution is disabled."""
     return _agent_api("POST", f"/jobs/{job_id}/cancel")
 
 

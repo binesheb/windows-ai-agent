@@ -126,3 +126,10 @@ tests/          automated tests
 Ideas, issues, security reviews, pull requests, and forks are welcome. Security-sensitive changes should be reviewed carefully before merging.
 
 See `SECURITY.md` and `CONTRIBUTING.md`.
+
+
+## Approval-gated PowerShell execution
+
+The current MCP bridge can request a PowerShell approval, check its status, and execute the exact script only after the local user approves it in the Approval Center. The bridge has no approve/deny tool. PowerShell remains disabled by default in `policies/default.yml`; an administrator must explicitly enable it before the workflow can be used.
+
+See [the MCP bridge guide](docs/mcp-bridge.md) for setup, security limits, and the remaining remote-connection work.

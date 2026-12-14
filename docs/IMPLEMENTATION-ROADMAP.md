@@ -81,3 +81,41 @@ Safe documentation changes may proceed. Production, credentials, personal data, 
 | Date | Result |
 |---|---|
 | 2026-12-14 | Standard roadmap created; project-specific state NOT ASSESSED pending evidence-based review |
+
+
+## BNSh Windows development-agent milestone (2026-12-14)
+
+This status section records repository changes only; it does not claim installation or access to a user's physical Windows PC.
+
+| Work item | Current state | Evidence / limitation |
+|---|---|---|
+| MCP directory-listing collision | FIXED—CI PARTIAL | Helper renamed and isolated for testing; PR #10 draft. |
+| Approval lifecycle | IMPLEMENTED—CI PENDING | Five-minute default expiry, canonical action SHA-256 binding, capability binding, atomic single-use consume; in-memory only. |
+| PowerShell runner | IMPLEMENTED—CI PENDING | Script via stdin, shell disabled, 64 KiB script cap, 1–120 second timeout, output capture capped at 1 MiB per stream, process-tree termination. |
+| PowerShell REST route | IMPLEMENTED—CI PENDING | Authenticated; exact approval is consumed before execution; disabled by default. |
+| PowerShell MCP workflow | IMPLEMENTED—CI PENDING | Request approval, inspect status, execute approved action; no approve/deny MCP tool. |
+| Workspace file writes | IMPLEMENTED—CI PENDING | Requires filesystem_write policy and an explicit access: write workspace; atomic replacement and byte limit. |
+| Git operations | IMPLEMENTED—CI PENDING | status, diff, log, branch, add, commit; restricted to write workspaces; no push/pull/fetch. |
+| Windows PC installation and end-to-end use | NOT VERIFIED | No connected local device session is available in this workstream. |
+| Secure remote ChatGPT connection | NOT IMPLEMENTED | MCP listener remains loopback-only; tunnel/device pairing is not implemented. |
+| GUI automation and screenshots | NOT IMPLEMENTED | Not yet exposed. |
+| Build/test orchestration | PARTIAL | PowerShell and Git primitives exist; no dedicated build/test job manager or durable session yet. |
+
+### Validation record
+
+- A Windows Actions run (#131) completed its pytest step successfully on Python 3.11 and 3.12, but the matrix was cancelled by a newer commit before Python 3.13 completed. This is partial evidence only.
+- A later run (#141) was also cancelled by subsequent branch commits before the test steps. The GitHub connector did not return a fresh completed run for the latest branch head during this review.
+- Therefore the latest branch state is **not yet fully CI-verified**.
+- No claim is made that PowerShell has executed successfully on the user's PC.
+- The default policy remains read-only: filesystem_write, git, and powershell are disabled.
+
+### Remaining gates before the requested milestone
+
+1. Obtain a complete, non-cancelled Windows CI matrix for the latest branch head and fix all failures.
+2. Add a dedicated build/test orchestration layer with job IDs, cancellation, bounded logs, and workspace scoping.
+3. Add durable, restart-safe approval state or explicitly invalidate approvals on restart (current behavior is invalidation).
+4. Separate human approval from the agent's local credential using a dedicated Windows broker/service identity before any remote control is enabled.
+5. Add install/update/reset scripts and a Windows device acceptance test.
+6. Add secure remote pairing/tunnel only after local acceptance; never expose the loopback HTTP listeners directly.
+7. Verify an end-to-end cycle on a Windows device: create project, edit files, run Git, build, run tests, collect failures, patch, and rerun.
+

@@ -15,6 +15,7 @@ def test_plugin_manifests_are_valid_and_use_local_stdio():
     mcp_config = json.loads((plugin_root / "mcp.json").read_text(encoding="utf-8"))
 
     assert manifest["name"] == "bnsh-windows-agent"
+    assert manifest["extensions"]["com.openai"]["onboardingSkill"] == "./skills/development/SKILL.md"
     server = mcp_config["mcpServers"]["bnsh-windows-agent"]
     assert server["type"] == "stdio"
     assert server["command"] == "powershell.exe"

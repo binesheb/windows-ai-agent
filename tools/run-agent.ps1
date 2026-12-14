@@ -7,6 +7,29 @@ $dataRoot = Join-Path $env:LOCALAPPDATA 'WindowsAIAgent'
 $logRoot = Join-Path $dataRoot 'logs'
 New-Item -ItemType Directory -Path $logRoot -Force | Out-Null
 
+function Rotate-Log {
+    param([string]$Path)
+    if ((Test-Path -LiteralPath $Path) -and (Get-Item -LiteralPath $Path).Length -gt 5MB) {
+        for ($index = 2; $index -ge 1; $index--) {
+            $source = "$Path.$index"
+            $destination = "$Path.$($index + 1)"
+            if (Test-Path -LiteralPath $source) {
+                Move-Item -LiteralPath $source -Destination $destination -Force
+            }
+        }
+        Move-Item -LiteralPath $Path -Destination "$Path.1" -Force
+    }
+}
+
+foreach ($logPath in @(
+    (Join-Path $logRoot 'api.stdout.log'),
+    (Join-Path $logRoot 'api.stderr.log'),
+    (Join-Path $logRoot 'mcp.stdout.log'),
+    (Join-Path $logRoot 'mcp.stderr.log')
+)) {
+    Rotate-Log -Path $logPath
+}
+
 $apiOut = Join-Path $logRoot 'api.stdout.log'
 $apiErr = Join-Path $logRoot 'api.stderr.log'
 $mcpOut = Join-Path $logRoot 'mcp.stdout.log'

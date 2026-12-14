@@ -40,3 +40,12 @@ def test_powershell_execution_is_disabled_by_default():
         },
     )
     assert response.status_code == 403
+
+
+def test_filesystem_write_is_disabled_by_default():
+    response = client.post(
+        "/filesystem/write",
+        headers=AUTH_HEADERS,
+        json={"path": "should-not-exist.txt", "content": "blocked"},
+    )
+    assert response.status_code == 403

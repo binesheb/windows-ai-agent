@@ -10,7 +10,7 @@
         "shortDescription": "Build and test on this Windows PC",
         "longDescription": "Connects ChatGPT Desktop to the local BNSh Windows AI Agent using stdio MCP. All agent traffic stays on this PC and the local loopback API.",
         "developerName": "BNSh",
-        "category": "Developer Tools",
+        "category": "Productivity",
         "capabilities": ["Read", "Write"],
         "defaultPrompt": [
           "Use BNSh Windows Agent to inspect the local Windows development environment.",

@@ -99,3 +99,108 @@ def test_filesystem_write_succeeds_inside_explicit_workspace(monkeypatch, tmp_pa
     assert response.status_code == 200
     assert target.read_text(encoding="utf-8") == "written by test"
     assert response.json()["size_bytes"] == len("written by test")
+
+
+def test_powershell_execution_consumes_exact_approval_once(monkeypatch):
+    from agent.system.powershell import PowerShellResult
+    from agent.core.policy import Risk
+    from agent.core.approval import ApprovalManager
+
+    original_evaluate = agent_main.policy.evaluate
+    monkeypatch.setattr(
+        agent_main.policy,
+        "evaluate",
+        lambda capability: Decision(True, True, "enabled", Risk.DANGEROUS)
+        if capability == "powershell"
+        else original_evaluate(capability),
+    )
+
+    action = {
+        "command": "Write-Output 'approved'",
+        "timeout_seconds": 10,
+        "output_limit_bytes": 4096,
+    }
+    created = client.post(
+        "/approvals",
+        headers=AUTH_HEADERS,
+        json={
+            "capability": "powershell",
+            "reason": "Test approved script",
+            "action": action,
+        },
+    )
+    assert created.status_code == 201
+    approval_id = created.json()["request_id"]
+
+    decided = client.post(
+        f"/approvals/{approval_id}/decision",
+        headers=AUTH_HEADERS,
+        json={"decision": "approved"},
+    )
+    assert decided.status_code == 200
+
+    calls = []
+    monkeypatch.setattr(
+        "agent.system.powershell.run_powershell",
+        lambda command, **kwargs: calls.append((command, kwargs))
+        or PowerShellResult("pwsh.exe", 0, "approved", "", 12, False, False),
+    )
+
+    executed = client.post(
+        "/powershell/execute",
+        headers=AUTH_HEADERS,
+        json={"approval_id": approval_id, **action},
+    )
+    assert executed.status_code == 200
+    assert executed.json()["approval_status"] == "consumed"
+    assert executed.json()["stdout"] == "approved"
+    assert len(calls) == 1
+
+    replay = client.post(
+        "/powershell/execute",
+        headers=AUTH_HEADERS,
+        json={"approval_id": approval_id, **action},
+    )
+    assert replay.status_code == 409
+    assert len(calls) == 1
+
+
+def test_powershell_rejects_changed_action_after_approval(monkeypatch):
+    from agent.core.policy import Risk
+
+    original_evaluate = agent_main.policy.evaluate
+    monkeypatch.setattr(
+        agent_main.policy,
+        "evaluate",
+        lambda capability: Decision(True, True, "enabled", Risk.DANGEROUS)
+        if capability == "powershell"
+        else original_evaluate(capability),
+    )
+    action = {
+        "command": "Get-Date",
+        "timeout_seconds": 10,
+        "output_limit_bytes": 4096,
+    }
+    created = client.post(
+        "/approvals",
+        headers=AUTH_HEADERS,
+        json={"capability": "powershell", "reason": "Test mismatch", "action": action},
+    )
+    approval_id = created.json()["request_id"]
+    client.post(
+        f"/approvals/{approval_id}/decision",
+        headers=AUTH_HEADERS,
+        json={"decision": "approved"},
+    )
+
+    changed = client.post(
+        "/powershell/execute",
+        headers=AUTH_HEADERS,
+        json={
+            "approval_id": approval_id,
+            "command": "Remove-Item important.txt",
+            "timeout_seconds": 10,
+            "output_limit_bytes": 4096,
+        },
+    )
+    assert changed.status_code == 409

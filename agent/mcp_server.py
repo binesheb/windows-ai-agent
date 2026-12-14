@@ -23,7 +23,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import AnyHttpUrl
 
 from agent.core.auth import get_or_create_token, token_matches
-from agent.core.config import filesystem_settings, filesystem_workspaces
+from agent.core.config import filesystem_settings, filesystem_workspaces, filesystem_write_settings
 from agent.core.paths import evaluate_path
 from agent.core.policy import PolicyEngine
 from agent.system.filesystem import list_directory as list_directory_entries, read_text_file
@@ -111,9 +111,11 @@ def list_services(limit: int = 500) -> dict[str, Any]:
 def list_workspaces() -> dict[str, Any]:
     """Return configured filesystem workspaces and their access modes."""
     _require("filesystem_read")
-    roots, _, _ = filesystem_settings()
+    read_roots, _, _ = filesystem_settings()
+    write_roots, _ = filesystem_write_settings()
     result = []
     for workspace in filesystem_workspaces():
+        roots = write_roots if workspace["access"] == "write" else read_roots
         decision = evaluate_path(workspace["path"], roots)
         result.append(
             {
@@ -194,6 +196,19 @@ def _agent_api(method: str, path: str, *, payload: dict[str, Any] | None = None)
         raise RuntimeError(f"Local agent API returned HTTP {exc.response.status_code}: {detail}") from exc
     except httpx.HTTPError as exc:
         raise RuntimeError(f"Cannot reach the local Windows AI Agent API: {exc}") from exc
+
+
+@mcp.tool()
+def write_file(path: str, content: str) -> dict[str, Any]:
+    """Create or replace a UTF-8 file in a configured write-enabled workspace."""
+    _require("filesystem_write")
+    if len(content.encode("utf-8")) > 1_048_576:
+        raise ValueError("File content exceeds the 1 MiB MCP limit")
+    return _agent_api(
+        "POST",
+        "/filesystem/write",
+        payload={"path": path, "content": content},
+    )
 
 
 @mcp.tool()

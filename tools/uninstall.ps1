@@ -7,6 +7,20 @@ $taskName = 'BNSh Windows AI Agent'
 $stopScript = Join-Path $PSScriptRoot 'stop-agent.ps1'
 if (Test-Path -LiteralPath $stopScript) { & $stopScript }
 
+$pluginManager = Join-Path $root 'tools\manage_plugin.py'
+$venvPython = Join-Path $root '.venv\Scripts\python.exe'
+$systemPython = Get-Command python.exe -ErrorAction SilentlyContinue
+if (Test-Path -LiteralPath $pluginManager) {
+    if (Test-Path -LiteralPath $venvPython) {
+        & $venvPython $pluginManager uninstall
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to remove ChatGPT Desktop plugin registration.' }
+    }
+    elseif ($systemPython) {
+        & $systemPython.Source $pluginManager uninstall
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to remove ChatGPT Desktop plugin registration.' }
+    }
+}
+
 Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 if ($PurgeData) {
     $venv = Join-Path $root '.venv'

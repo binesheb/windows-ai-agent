@@ -13,10 +13,10 @@ from agent.audit.logger import AuditLogger
 from agent.core.approval import ApprovalManager
 from agent.core.auth import get_or_create_token, token_matches, token_path
 from agent.core.capabilities import all_capabilities
-from agent.core.config import filesystem_settings, filesystem_workspaces, load_config
+from agent.core.config import filesystem_settings, filesystem_workspaces, filesystem_write_settings, load_config
 from agent.core.paths import evaluate_path
 from agent.core.policy import PolicyEngine
-from agent.system.filesystem import list_directory, read_text_file
+from agent.system.filesystem import list_directory, read_text_file, write_text_file
 from agent.system.inventory import get_system_inventory
 from agent.system.services import get_service_inventory
 
@@ -165,16 +165,18 @@ def services(limit: int = Query(default=500, ge=1, le=1000), _: str = Depends(re
 
 @app.get("/workspaces")
 def workspaces(_: str = Depends(require_authentication)) -> dict:
-    configured = filesystem_workspaces(); roots, _, _ = filesystem_settings(); resolved = []
+    configured = filesystem_workspaces(); read_roots, _, _ = filesystem_settings(); write_roots, _ = filesystem_write_settings(); resolved = []
     for workspace in configured:
+        roots = write_roots if workspace["access"] == "write" else read_roots
         path_decision = evaluate_path(workspace["path"], roots)
         resolved.append({"name": workspace["name"], "path": path_decision.normalized, "access": workspace["access"], "allowed": path_decision.allowed, "reason": path_decision.reason})
     return {"count": len(resolved), "workspaces": resolved}
 
 @app.get("/resources")
 def resources(_: str = Depends(require_authentication)) -> dict:
-    roots, _, _ = filesystem_settings(); workspace_items = []
+    read_roots, _, _ = filesystem_settings(); write_roots, _ = filesystem_write_settings(); workspace_items = []
     for workspace in filesystem_workspaces():
+        roots = write_roots if workspace["access"] == "write" else read_roots
         decision = evaluate_path(workspace["path"], roots)
         workspace_items.append({"name": workspace["name"], "path": decision.normalized, "access": workspace["access"], "allowed": decision.allowed, "reason": decision.reason})
     payload = {"agent": {"name": "Windows AI Agent", "version": "0.5.1", "mode": "read_only"}, "capabilities": _capability_snapshot(), "workspaces": workspace_items}
@@ -291,3 +293,59 @@ def powershell_execute(
         "output_truncated": result.output_truncated,
         "approval_status": consumed.status,
     }
+
+class FileWriteRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=4096)
+    content: str = Field(max_length=1048576)
+
+
+@app.post("/filesystem/write")
+def filesystem_write(
+    payload: FileWriteRequest,
+    _: str = Depends(require_authentication),
+) -> dict:
+    decision = policy.evaluate("filesystem_write")
+    if not decision.allowed:
+        audit_logger.record(
+            "filesystem.write", "denied",
+            details={"reason": decision.reason},
+        )
+        raise HTTPException(status_code=403, detail=decision.reason)
+
+    roots, max_write_bytes = filesystem_write_settings()
+    if not roots:
+        raise HTTPException(
+            status_code=403,
+            detail="No workspace is configured with access: write",
+        )
+    path_decision = evaluate_path(payload.path, roots)
+    if not path_decision.allowed:
+        audit_logger.record(
+            "filesystem.write", "denied",
+            details={"path": path_decision.normalized, "reason": path_decision.reason},
+        )
+        raise HTTPException(status_code=403, detail=path_decision.reason)
+
+    try:
+        result = write_text_file(
+            Path(path_decision.normalized),
+            payload.content,
+            max_write_bytes,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (OSError, PermissionError) as exc:
+        raise HTTPException(status_code=500, detail="File write failed") from exc
+
+    audit_logger.record(
+        "filesystem.write", "success",
+        details={
+            "path": result["path"],
+            "size_bytes": result["size_bytes"],
+            "sha256": result["sha256"],
+        },
+    )
+    return result
+

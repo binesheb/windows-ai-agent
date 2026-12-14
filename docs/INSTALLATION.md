@@ -132,7 +132,7 @@ Remove the scheduled task, local token/log data, and repository virtual environm
 .\tools\uninstall.ps1 -PurgeData
 \`\`\`
 
-The repository and all project/workspace files are preserved.
+The repository and all project/workspace files are preserved. `-PurgeData` also removes the ignored audit-log directory but never removes source or workspace files.
 
 ## Reset
 

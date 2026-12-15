@@ -114,3 +114,48 @@ Review scope: default-branch agent/main.py, agent/core/auth.py, agent/core/confi
 - No arbitrary command execution capability was found in the reviewed agent/main.py excerpt; this does not establish that all modules are free of execution primitives.
 - No code or runtime configuration was changed. No tests were run. Findings remain OPEN or NOT ASSESSED; no control is marked VERIFIED.
 - Relevant mapping: NIST SSDF PW.4/PW.7/PW.8 and RV.1; CWE-732 (Incorrect Permission Assignment) as a candidate weakness classification; Windows access-control and least-privilege guidance. OWASP ASVS is applicable only to the local HTTP API controls and should be selected proportionately; this is not a conventional public web application.
+
+
+## Evidence-based reassessment — 2026-12-15
+
+Review scope: re-fetched the current default-branch tree and inspected `agent/core/auth.py`, `agent/core/config.py`, `agent/core/paths.py`, `agent/core/policy.py`, `agent/core/approval.py`, `agent/main.py`, `agent/mcp_server.py`, `agent/system/filesystem.py`, `agent/audit/logger.py`, `config/agent.yml`, `policies/default.yml`, `agent/web/approval.html`, `tests/test_api.py`, `tests/test_approval.py`, `tests/test_filesystem_policy.py`, `tests/test_policy_safety.py`, `.github/workflows/test.yml`, `requirements.txt`, `SECURITY.md`, `docs/ARCHITECTURE.md`, `UPDATE.md` and `tools/binesh-bootstrap.ps1`. This is a targeted static review; no Windows runtime, ACL inspection, test execution, dependency scan, secret scan or network exposure test was performed.
+
+### Rechecked finding
+
+- **WINAI-SEC-001 — Medium / Medium confidence / OPEN:** `agent/core/auth.py` creates the token file under LocalAppData, then attempts `Path.chmod(0o600)` and suppresses `OSError`. This does not establish a restrictive Windows DACL. The actual effective ACL is still NOT ASSESSED. Remediation remains explicit owner-only DACL creation and verification, with startup/token creation failing closed if the ACL cannot be applied. Acceptance: Windows integration evidence shows the current user can read the token and a separate standard local user cannot. Residual risk: same-user malware and local administrators remain in scope for separate threat treatment.
+
+### Additional findings
+
+| ID | Severity | Confidence | Status | Evidence / impact | Remediation and testable acceptance | Residual risk |
+|---|---|---|---|---|---|---|
+| WINAI-SEC-002 | Medium | High | OPEN | `agent/main.py:135-144` protects approval decisions with the same `require_authentication` dependency used for ordinary API access. `agent/core/approval.py:18-24, 55-73` records the caller as the shared `local_token` identity and defaults `decided_by` to `local_user`. The approval UI uses that same token for both listing and deciding. The current approval component records decisions only and does not execute operations, so no direct privileged execution impact is established today. If future executors treat this decision as human authorization, any process possessing the shared agent token can approve its own pending request; the recorded approver identity is not independently authenticated. Candidate mapping: CWE-863 (Incorrect Authorization), NIST SSDF PW.4/PW.8. | Separate requester and approver trust: require a distinct interactive OS-user confirmation or separately protected approval credential/step-up flow; bind approval to immutable action digest, requester, expiry and one-time decision; never equate bearer-token possession with human approval. Add API tests proving the requester credential cannot approve, replay/expired decisions fail, and decision identity is derived from a verified principal. | Same-user malware may still control an interactive local session; no operation executor is currently present in the reviewed approval component. |
+| WINAI-SEC-003 | Medium | High | OPEN | `config/agent.yml:8-10` configures filesystem workspace path `.` with read access. `agent/core/config.py:17-24` accepts that workspace, and `agent/main.py:190-207` exposes authenticated directory listing and file reads inside allowed roots. The path policy blocks selected Windows/system and credential directories but does not show a general sensitive-filename policy for repository-local files such as `.env`, local configuration overrides, reports or logs. If the agent is launched from the repository root, its authorized read boundary includes that root. This may disclose local secrets or operational data to any holder of the local agent token. | Replace the broad default with a dedicated, explicitly provisioned data workspace; document the working-directory dependency; deny sensitive filename patterns and secret-bearing files as defense in depth; avoid reading symlink/reparse targets outside the approved root. Add Windows tests proving repository-root files and secret-pattern files are denied unless explicitly allowlisted, including junction/symlink escape cases. | A deliberately allowlisted file can still contain sensitive data; local administrator and same-user compromise remain relevant. |
+
+### Positive controls reconfirmed
+
+- `agent/main.py:48-59` requires a token by default and uses `hmac.compare_digest`; `config/agent.yml` does not override the separate `agent.require_authentication` key, so the code default remains required.
+- `policies/default.yml` keeps write/control capabilities disabled; `agent/core/policy.py` denies unknown capabilities and malformed policy structures.
+- `agent/mcp_server.py` uses a token verifier and binds the MCP server to loopback in its settings.
+- `.github/workflows/test.yml` has workflow-level `contents: read`, SHA-pinned checkout/setup-python actions, Windows PowerShell parsing, `pip check` and pytest execution steps. Workflow configuration is evidence of intended checks, not evidence that the checks passed in this audit.
+- `tools/update.ps1` checks for a clean worktree, restricts origin URLs and uses fast-forward-only updates. It still trusts fetched `origin/main`; the update guide correctly says production automation should move to signed, versioned release artifacts.
+
+### Quality and assurance gaps
+
+- `requirements.txt` uses compatible version ranges rather than exact hashes/locked transitive dependencies; no committed lock file was present in the inspected tree. Reproducibility and dependency/SCA status remain NOT ASSESSED.
+- CI installs dependencies and runs `pip check`, PowerShell parser validation and pytest; no configured SAST, secret scan, license report, SBOM or provenance attestation was found in the inspected workflow.
+- Existing tests cover basic API, policy and approval lifecycle behavior, but do not evidence Windows DACL isolation, distinct human approver identity, token ACL failure handling, secret-file exclusion or symlink/junction race resistance.
+- The unauthenticated `/health`, `/auth/status` and static approval UI routes were observed. Their current responses/UI do not establish a credential leak or remote exposure; network binding and live reachability were not tested.
+- No arbitrary command execution or write executor was found in the reviewed modules; this does not prove every future module is safe.
+
+### Work register additions
+
+| ID | Task | Priority | Status | Acceptance evidence |
+|---|---|---|---|---|
+| WINAI-SEC-002 | Establish independent, action-bound human approval identity before any privileged executor is added | High | OPEN | Negative API tests; distinct approver principal; replay/expiry/action-binding tests |
+| WINAI-SEC-003 | Narrow default filesystem workspace and enforce secret/reparse-point protections | High | OPEN | Windows integration tests for root boundary, secret patterns and junction/symlink escape |
+| WINAI-SUPPLY-001 | Add a committed reproducible dependency lock with hashes and SCA/license/SBOM evidence | Medium | NOT ASSESSED | Clean-room install from lock; scan reports and license inventory |
+| WINAI-CI-001 | Add appropriate static analysis, secret scanning and build provenance controls | Medium | NOT ASSESSED | Successful CI reports; least-privilege workflow and provenance verification |
+
+### Review outcome
+
+No source, policy, workflow, dependency or runtime configuration was changed. No tests or scans were executed. Existing finding WINAI-SEC-001 remains OPEN; new findings WINAI-SEC-002 and WINAI-SEC-003 are OPEN. No item is VERIFIED. This document update is a governance record only.

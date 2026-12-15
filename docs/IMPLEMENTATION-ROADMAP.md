@@ -163,3 +163,50 @@ For the local HTTP API, use OWASP ASVS 5.0.0 Level 2 as the minimum verification
 ### Review outcome
 
 No source, policy, workflow, dependency or runtime configuration was changed. No tests or scans were executed. Existing finding WINAI-SEC-001 remains OPEN; new findings WINAI-SEC-002 and WINAI-SEC-003 are OPEN. No item is VERIFIED. This document update is a governance record only.
+
+
+## Evidence-based reassessment — 2026-12-16
+
+Review scope: fresh default-branch recursive tree at `a8a7274c33a464ab5673d0df93333ff08ee0b3dc` (`truncated=false`); targeted review of `README.md`, `SECURITY.md`, `agent/main.py`, `agent/core/auth.py`, `agent/core/approval.py`, `agent/core/config.py`, `agent/core/paths.py`, `agent/core/policy.py`, `agent/mcp_server.py`, `agent/system/filesystem.py`, `agent/system/processes.py`, `agent/system/services.py`, `agent/audit/logger.py`, `config/agent.yml`, `config/bootstrap.yml`, `requirements.txt`, `.github/workflows/test.yml`, `tools/bootstrap.ps1`, `tools/update.ps1`, and selected tests. This is a targeted static reassessment, not a complete runtime audit. No Windows host, effective ACLs, network exposure, installed dependencies, CI run, or actual bootstrap/update execution was inspected.
+
+### Reconfirmed findings
+
+- **WINAI-SEC-001 — Medium / Medium confidence / OPEN:** `agent/core/auth.py:13-19` writes the API token and attempts `chmod(0o600)`, suppressing failure. This does not establish a Windows owner-only DACL. Actual ACLs remain NOT ASSESSED.
+- **WINAI-SEC-002 — Medium / High confidence / OPEN:** `agent/main.py:135-144`, `agent/core/approval.py:18-24,55-73`, and `agent/web/approval.html`: approval decisions use the same bearer token as ordinary API access; caller is represented as the shared `local_token` and the UI does not establish a distinct human approver identity. The current approval manager records decisions only and does not execute operations. Do not treat a token-authenticated decision as independent human authorization for any future executor.
+- **WINAI-SEC-003 — Medium / High confidence / OPEN:** `config/agent.yml:8-10`, `agent/core/config.py:17-24`, and filesystem routes in `agent/main.py`: default workspace is `.`, exposing all non-blocked files under the process working directory to holders of the local token. The sensitive-path list is selective and does not demonstrate a general secret-file deny policy. Actual deployment working directory and content are NOT ASSESSED.
+
+### New findings
+
+| ID | Severity | Confidence | Status | Evidence, impact and affected assets | Remediation and testable acceptance | Residual risk |
+|---|---|---|---|---|---|---|
+| WINAI-SEC-004 | Medium | High | OPEN | `agent/main.py:116-128` accepts an arbitrary `action: dict` in approval creation; `agent/core/approval.py:18-24,33-51` stores that object in an unbounded in-memory dictionary. The inspected API has no per-token request throttling, queue cap, action-size/depth limit, expiry or pruning. A holder of the local API token can submit many large approval objects and exhaust process memory, degrading the local agent. | Set a conservative HTTP request-body limit; validate action schemas per capability and cap serialized size/depth; bound pending/retained queue size; add expiry/pruning and rate limits; return controlled 413/429/503 responses. Tests must show oversized/deep payloads and queue floods are rejected, memory/queue bounds hold, and normal approval lifecycle remains functional. | A compromised same-user process holding the token can still consume local resources within configured limits; OS-level process resource limits remain relevant. CWE-400, CWE-770; NIST SSDF PW.5/PW.8. |
+| WINAI-GOV-001 | Medium | High | OPEN | GitHub branch metadata for `main` reports `protected=false` and `protection.enabled=false`. The default branch has no visible branch-protection enforcement. This permits direct updates unless other repository rulesets or controls apply; ruleset coverage was not independently established. | Configure a repository ruleset or branch protection requiring reviewed pull requests, successful CI checks, resolved conversations, and blocking force-push/deletion; define narrowly controlled emergency bypass. Verify effective rules through GitHub API and a non-destructive test PR. | GitHub administration access is required; rulesets, bypass actors and repository-owner exceptions must be reviewed. |
+
+### Positive controls and assurance gaps
+
+- `agent/main.py` requires authentication by default and uses constant-time token comparison; `config/agent.yml` binds the REST service to loopback and disables remote connections as configured. Live binding/reachability remains untested.
+- `agent/core/policy.py` denies unknown capabilities and malformed policy structures; default policy keeps write/control operations disabled.
+- `agent/mcp_server.py` uses a token verifier and sets loopback host/port; runtime transport behavior was not tested.
+- `.github/workflows/test.yml` declares `contents: read`, pins checkout/setup-python to full SHAs, runs PowerShell parsing, `pip check`, and pytest on Windows for Python 3.11–3.13. This workflow was inspected but not executed in this audit.
+- `requirements.txt` contains compatible version ranges; no committed lockfile was present in the complete tree. Reproducible dependency installation, SCA, license inventory and SBOM remain NOT ASSESSED.
+- No SAST, secret scan, license report, SBOM or provenance attestation was found in the inspected workflow.
+- Existing tests cover API basics, policy and approval lifecycle but do not establish Windows DACL isolation, independent human approval, queue/resource bounds, secret-file exclusion or junction/symlink race resistance.
+- `tools/update.ps1` checks clean worktree, allowlisted origin and fast-forward-only updates. It fetches `origin/main`; it does not independently verify a signed release manifest. This limitation is already documented in UPDATE.md.
+
+### Updated work register
+
+| ID | Task | Priority | Status | Acceptance evidence |
+|---|---|---|---|---|
+| WINAI-SEC-001 | Enforce and verify owner-only Windows DACLs for token directory/file | High | OPEN | Windows integration test: current user allowed, second standard user denied; startup fails closed if ACL cannot be applied |
+| WINAI-SEC-002 | Require distinct, action-bound human approval before any privileged executor | High | OPEN | Separate verified approver principal; expiry, replay and action-digest tests |
+| WINAI-SEC-003 | Narrow default filesystem workspace and deny secret/reparse-point escapes | High | OPEN | Windows tests for root boundary, secret patterns and junction/symlink escapes |
+| WINAI-SEC-004 | Bound approval request size, queue growth and request rate | Medium | OPEN | Oversize/flood tests prove deterministic rejection and bounded queue/resource use |
+| WINAI-GOV-001 | Protect main with reviewed PRs and required CI checks | Medium | OPEN | Effective GitHub ruleset/branch-protection API evidence and successful test PR |
+| WINAI-SUPPLY-001 | Reproducible dependency lock with hashes, SCA, license and SBOM evidence | Medium | NOT ASSESSED | Clean-room locked install plus machine-readable scan/license/SBOM artifacts |
+| WINAI-CI-001 | Add appropriate static analysis, secret scanning and build provenance | Medium | NOT ASSESSED | Successful CI reports, least-privilege workflow and verifiable provenance |
+
+### Verification-level decision and release posture
+
+For the local HTTP API, retain OWASP ASVS 5.0.0 Level 2 as a provisional verification target because it exposes workstation inventory, filesystem reads and approval controls. Windows-specific DACL, process isolation, loopback and update-trust controls require native Windows verification beyond ASVS. NIST SP 800-218 v1.1 is the finalized SSDF baseline; Rev. 1 / SSDF 1.2 is still draft. No certification or compliance claim is made.
+
+No source, policy, workflow, dependency, branch-protection setting or runtime configuration was changed in this reassessment. No tests or scans were executed. Findings WINAI-SEC-001 through WINAI-SEC-004 and WINAI-GOV-001 remain OPEN; supply-chain work remains NOT ASSESSED. No item is VERIFIED.

@@ -55,7 +55,7 @@ $venvVersionText = & $venvPython -c "import sys; print(f'{sys.version_info.major
 if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect virtual environment Python version.' }
 $venvVersion = [version]$venvVersionText.Trim()
 if ($venvVersion -lt [version]'3.11' -or $venvVersion -ge [version]'3.14') {
-    throw "Virtual environment Python $venvVersion is unsupported; recreate .venv with Python 3.11–3.13."
+    throw "Virtual environment Python $venvVersion is unsupported; recreate .venv with Python 3.11-3.13."
 }
 & $venvPython -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) { throw 'Failed to upgrade pip.' }

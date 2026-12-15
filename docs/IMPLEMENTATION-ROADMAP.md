@@ -156,6 +156,10 @@ Review scope: re-fetched the current default-branch tree and inspected `agent/co
 | WINAI-SUPPLY-001 | Add a committed reproducible dependency lock with hashes and SCA/license/SBOM evidence | Medium | NOT ASSESSED | Clean-room install from lock; scan reports and license inventory |
 | WINAI-CI-001 | Add appropriate static analysis, secret scanning and build provenance controls | Medium | NOT ASSESSED | Successful CI reports; least-privilege workflow and provenance verification |
 
+### Verification-level decision
+
+For the local HTTP API, use OWASP ASVS 5.0.0 Level 2 as the minimum verification target because the API exposes workstation inventory and approval-control surfaces. Apply additional risk-driven verification to any future process/service/write executor; Level 2 selection is a target, not evidence of achieved verification. Windows-specific controls (DACLs, loopback binding, process isolation, update trust) require platform tests beyond ASVS.
+
 ### Review outcome
 
 No source, policy, workflow, dependency or runtime configuration was changed. No tests or scans were executed. Existing finding WINAI-SEC-001 remains OPEN; new findings WINAI-SEC-002 and WINAI-SEC-003 are OPEN. No item is VERIFIED. This document update is a governance record only.

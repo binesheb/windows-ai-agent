@@ -224,3 +224,5 @@ No source, policy, workflow, dependency, branch-protection setting or runtime co
 | WINAI-OPS-UPD-001 | High | FIXED—UNVERIFIED | `tools/update.ps1` previously ignored native Git failures and accepted other branches/ahead state; bootstrap ignored pip upgrade failure. Check native exits, require trusted main and clean tree, reject ahead/diverged, merge exact fetched revision and verify HEAD. Acceptance: exact Windows CI parser/tests; synthetic failing git and pip; live service restart not tested. |
 
 Source-level review; no production host changes or real-data operations. Reviewer: automated maintenance; Windows lifecycle qualification remains open until objective runtime evidence.
+
+Exact lifecycle code `eba440eb0cbf65247079bfebcbb0d3ff2b46fe9b`: [CI #319](https://github.com/binesheb/windows-ai-agent/actions/runs/51782357547) success. All three Windows Python matrix jobs passed dependency consistency, PowerShell AST and pytest; updater/bootstrap native failure paths were not executed, so lifecycle status remains FIXED—UNVERIFIED.

@@ -215,3 +215,12 @@ No source, policy, workflow, dependency, branch-protection setting or runtime co
 ## Targeted reassessment — 2026-12-25
 
 **WINAI-SEC-001** (existing finding and work-register task of the same ID): Medium severity, Medium confidence, OPEN. Automated reviewer, 2026-12-25. Current source evidence: `agent/core/auth.py:12-27`, blob `863b3a271efe39178f9803622b02829a30c31430`: token written before chmod; OSError ignored; existing token read without ACL validation. Affected assets: local API bearer token and control API. Impact: potentially broader local access than intended; actual Windows ACL not assessed. CWE-732; SSDF PW.7/PW.8. Remediation: create directory/file with restrictive Windows DACL before writing secret, validate existing token ACL before use, fail closed on ACL failure. Dependencies: supported Windows host and separate standard test account. Acceptance: authorized account reads token, second account denied, insecure existing ACL and ACL setup failure prevent token use. Verification evidence: static source retrieval only; no runtime tests. Residual risk: same-user malware and privileged administrators. Owner unassigned. Other existing findings and tasks not reassessed this cycle; retain recorded implementation statuses. No code changes.
+
+
+### Lifecycle maintenance — 2026-12-25
+
+| ID | Severity | Status | Evidence, remediation and acceptance |
+|---|---|---|---|
+| WINAI-OPS-UPD-001 | High | FIXED—UNVERIFIED | `tools/update.ps1` previously ignored native Git failures and accepted other branches/ahead state; bootstrap ignored pip upgrade failure. Check native exits, require trusted main and clean tree, reject ahead/diverged, merge exact fetched revision and verify HEAD. Acceptance: exact Windows CI parser/tests; synthetic failing git and pip; live service restart not tested. |
+
+Source-level review; no production host changes or real-data operations. Reviewer: automated maintenance; Windows lifecycle qualification remains open until objective runtime evidence.

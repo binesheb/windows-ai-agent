@@ -34,7 +34,7 @@
 const base='';
 let token=sessionStorage.getItem('windows-ai-agent-token')||'';
 const tokenInput=document.getElementById('token'); if(token) tokenInput.value=token;
-function setStatus(text,good=false){const e=document.getElementById('status');e.textContent=text;e.className='status';if(!good)e.style.background='#fff1f0',e.style.color='#b42318';}
+function setStatus(text,good=false){const e=document.getElementById('status');e.textContent=text;e.className='status';e.style.background = good ? '' : '#fff1f0';e.style.color = good ? '' : '#b42318';}
 function headers(){return {'X-Agent-Token':token};}
 async function connect(){token=tokenInput.value.trim();if(!token){setStatus('Token required');return}sessionStorage.setItem('windows-ai-agent-token',token);await loadApprovals();}
 async function api(path,options={}){options.headers={...(options.headers||{}),...headers()};const r=await fetch(path,options);if(!r.ok){let d='HTTP '+r.status;try{const j=await r.json();d=j.detail||d}catch{}throw new Error(d)}return r.json();}

@@ -35,6 +35,8 @@ The MCP endpoint is:
 - `read_file`
 - `get_capabilities`
 
+Directory listing delegates to the shared read-only filesystem helper. File reads enforce the configured byte limit on the opened file and reject excess bytes even if the file grows during a read. This is not a guarantee against concurrent path/reparse-point replacement; workspace policy and native Windows filesystem assurance remain required.
+
 ## Token
 
 The MCP bridge uses the same token stored locally at:

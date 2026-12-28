@@ -226,3 +226,9 @@ No source, policy, workflow, dependency, branch-protection setting or runtime co
 Source-level review; no production host changes or real-data operations. Reviewer: automated maintenance; Windows lifecycle qualification remains open until objective runtime evidence.
 
 Exact lifecycle code `eba440eb0cbf65247079bfebcbb0d3ff2b46fe9b`: [CI #319](https://github.com/binesheb/windows-ai-agent/actions/runs/51782357547) success. All three Windows Python matrix jobs passed dependency consistency, PowerShell AST and pytest; updater/bootstrap native failure paths were not executed, so lifecycle status remains FIXED—UNVERIFIED.
+
+## Read-only filesystem reliability repair — 2026-12-28
+
+WINAI-FS-001: MCP `list_directory` shadowed the imported shared helper, causing recursive dispatch rather than invoking the read-only filesystem implementation. Use an explicit import alias. WINAI-FS-002: the shared file read first checked path stat and then called unbounded `read_bytes()`; concurrent growth could exceed the configured limit. Verify opened regular-file metadata, read at most limit+1 bytes, reject overflow, and report actual bytes returned. No new capability, permission, policy, remote exposure or write operation is introduced.
+
+Acceptance: directory tool returns expected metadata through its helper; exact-limit, oversized, concurrent-growth and nonpositive-limit tests pass. Native Windows matrix required before acceptance. These focused fixes do not close WINAI-SEC-003 (workspace scope, secret/reparse protection) or the other security/approval findings. Full path replacement races and Windows ACL controls remain unverified. Existing larger privileged-feature draft PRs #10 and #12 are not merged or activated by this repair.

@@ -15,13 +15,25 @@ def list_directory(path: Path, limit: int = MAX_ENTRIES) -> list[dict]:
         if len(entries) >= limit:
             break
         try:
-            stat = entry.stat()
+            # Inspect the entry itself once. Following a symlink or Windows junction
+            # would expose metadata from an unrelated or protected workspace.
+            info = entry.lstat()
+            if stat.S_ISLNK(info.st_mode) or (
+                getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                continue
+            if stat.S_ISDIR(info.st_mode):
+                kind, size = "directory", None
+            elif stat.S_ISREG(info.st_mode):
+                kind, size = "file", info.st_size
+            else:
+                continue
             entries.append(
                 {
                     "name": entry.name,
                     "path": str(entry),
-                    "type": "directory" if entry.is_dir() else "file",
-                    "size_bytes": stat.st_size if entry.is_file() else None,
+                    "type": kind,
+                    "size_bytes": size,
                 }
             )
         except (OSError, PermissionError):
